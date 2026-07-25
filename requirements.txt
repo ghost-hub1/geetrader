@@ -1,0 +1,17 @@
+# GeeTools Trader v3.0 — Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core
+requests>=2.31.0
+pyyaml>=6.0
+urllib3>=2.0.0
+python-dotenv>=1.0.0
+
+# Terminal dashboard (rich console output)
+rich>=13.0.0
+
+# API server (dashboard web endpoint)
+flask>=3.0.0
+
+# Data processing
+python-dateutil>=2.8.0

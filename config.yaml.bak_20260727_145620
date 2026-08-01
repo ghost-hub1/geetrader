@@ -1,0 +1,178 @@
+api:
+  backoff_factor: 2.0
+  base_url: https://api.bybit.com
+  candle_limit: 100
+  max_retries: 5
+  timeout: 15
+app:
+  mode: scalping   # read by config.py -> config.app.mode (informational)
+dashboard:
+  max_signals_shown: 20
+  max_trades_shown: 50
+  output_file: data/dashboard.json
+  refresh_interval: 5
+filters:
+  correlation_enabled: true
+  correlation_threshold: 0.65
+  levels_enabled: true
+  mtf_block_1h_conflict: true
+  mtf_enabled: true
+  mtf_min_score: 45.0
+  news_guard_enabled: true
+  news_minutes_after: 30
+  news_minutes_before: 15
+  pattern_block_contradictions: true
+  patterns_enabled: true
+  sr_proximity_pct: 0.5
+indicators:
+  adx_period: 14
+  atr_period: 14
+  bb_period: 20
+  bb_std: 2.0
+  ema_fast: 9
+  ema_slow: 21
+  macd_fast: 12
+  macd_signal: 9
+  macd_slow: 26
+  rsi_period: 14
+  stoch_rsi_period: 14
+oanda:
+  account_id: ''
+  api_key: ''
+  practice: true
+proxy:
+  enabled: true
+  host: ''
+  port: 0
+  type: ''
+risk:
+  max_consecutive_losses: 3
+  max_daily_loss: 5.0
+  max_sl_pct: 3.0
+  max_trade_hours: 8
+  min_sl_pct: 0.3
+  reward_ratio: 2.0
+  risk_pct: 1.0
+  # --- DAILY PROFIT/LOSS CAPS (added by patch v2) --------------------
+  # Target/limit scale with the $ amount risked per trade, not a fixed $.
+  daily_caps_enabled: true
+  daily_profit_mult: 3.0   # e.g. $100 risked/trade -> stop trading at +$300/day
+  daily_loss_mult: 2.0     # e.g. $100 risked/trade -> stop trading at -$200/day
+  # --- CONCURRENT POSITIONS (added by patch v3) ----------------------
+  # NOTE: raising this alone does not yet enable simultaneous trades —
+  # bot.py's main loop currently tracks a single open-position slot.
+  # Prepared/plumbed here ahead of a dedicated follow-up refactor.
+  max_open_positions: 1
+
+# --- TRADING STYLE (added by patch v21) --------------------------------
+# Which of the three blocks below is currently active. Change via
+# Telegram /settings, the dashboard Settings card, or by hand here.
+trading_style: scalp   # scalp | day_trade | swing_trade
+
+# --- MARKET MODE (added by patch v21) ----------------------------------
+# Manual override layered ON TOP of the automatic weekend forex-closure
+# rule (that rule always applies regardless of this setting).
+market_mode: both   # both | crypto_only | forex_only
+
+day_trade:
+  sl_atr_mult: 1.5
+  reward_ratio: 2.0
+  trail_activation_mult: 0.75
+  trail_distance_mult: 0.5
+  breakeven_at_r: 0.5
+  breakeven_buffer_mult: 0.10
+  trending_tp_use_midpoint: true
+  max_trade_hours: 8
+  # --- Entry timeframe/confidence (added by patch v22) -------------------
+  trigger_interval: "15"     # 15-minute — the signal-generating candle
+  min_confidence: 72         # medium-high bar
+  mtf_setup_label: "1H"
+  mtf_setup_interval: "60"
+  mtf_macro_label: "4H"
+  mtf_macro_interval: "240"
+
+swing_trade:
+  sl_atr_mult: 2.5
+  reward_ratio: 3.0
+  trail_activation_mult: 1.0
+  trail_distance_mult: 0.75
+  breakeven_at_r: 0.6
+  breakeven_buffer_mult: 0.15
+  trending_tp_use_midpoint: true
+  max_trade_hours: 72
+  # --- Entry timeframe/confidence (added by patch v22) -------------------
+  trigger_interval: "60"     # 1-hour — the signal-generating candle
+  min_confidence: 82         # very high bar — multi-day hold needs real conviction
+  mtf_setup_label: "4H"
+  mtf_setup_interval: "240"
+  mtf_macro_label: "1D"
+  mtf_macro_interval: "D"
+risk_management:
+  break_even_at_rr: 1.0
+  max_open_positions: 2
+  max_risk_per_trade_pct: 1.0
+  min_risk_reward_ratio: 2.0
+# --- SCALP/DAY-TRADE EXIT TUNING (added by patch) ---------------------
+# Flip 'enabled' to false to instantly revert to the original swing-style
+# exits (1.5x ATR stop, 2.0 reward ratio, 0.75R trail activation).
+# Timeframes and max_trade_hours are NOT touched by this section.
+scalp:
+  enabled: true
+  sl_atr_mult: 1.0            # was 1.5x ATR — tighter stop for fast moves
+  reward_ratio: 1.3           # was 2.0 — realistic quick target for scalps
+  trail_activation_mult: 0.5  # was 0.75R — trail kicks in sooner
+  trail_distance_mult: 0.35   # was 0.5x ATR — trail follows tighter
+  breakeven_at_r: 0.35        # was 0.5R — lock in breakeven sooner
+  breakeven_buffer_mult: 0.10 # added by patch v18 — locks in this fraction of
+                              # the stop distance as real profit when breakeven
+                              # arms, instead of landing exactly on entry
+  trending_tp_use_midpoint: false  # was true — take TP1 instead of averaging toward TP2
+  # --- Entry timeframe/confidence (added by patch v22) -------------------
+  trigger_interval: "5"      # 5-minute — the signal-generating candle
+  min_confidence: 60         # lower bar — casts a wider net, more trades
+  mtf_setup_label: "15M"
+  mtf_setup_interval: "15"
+  mtf_macro_label: "1H"
+  mtf_macro_interval: "60"
+# --- TRADING SCHEDULE (added by patch v2) ------------------------------
+# trading_mode: 'day_only' opens new trades only between day_start_hour and
+# day_end_hour (UTC). '24_7' allows crypto trades around the clock; forex
+# still respects its own weekday/weekend market hours either way.
+# The bot keeps SCANNING and logging outside trading hours regardless —
+# it only withholds opening NEW trades.
+schedule:
+  trading_mode: day_only
+  day_start_hour: 6   # UTC
+  day_end_hour: 21    # UTC
+signal_weights:
+  adx: 0.15
+  ema: 0.25
+  momentum: 0.15
+  rsi: 0.15
+  volume: 0.15
+  vwap: 0.15
+telegram:
+  chat_id: ''
+  enabled: true
+  token: ''
+timeframes:
+  macro: 1h
+  setup: 15m
+  trigger: 5m
+trading:
+  check_interval: 20
+  interval: '5'
+  min_confidence: 62
+  start_balance: 10000.0
+  symbol: BTCUSDT
+watchlist:
+- BTCUSDT
+- ETHUSDT
+- SOLUSDT
+- BNBUSDT
+- XRPUSDT
+- EUR_USD
+- GBP_USD
+- USD_JPY
+- AUD_USD
+- GBP_JPY

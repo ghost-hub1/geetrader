@@ -1,5 +1,5 @@
 """
-GeeTools Trader v3.0 — Dashboard Web Server
+GeeTools Trader v4.0 — Dashboard Web Server
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Serves the dashboard HTML and the live dashboard.json data file.
 Runs in a background thread — auto-started by bot.py.
@@ -122,7 +122,8 @@ def post_command():
     """
     Receive commands from the dashboard and write to commands.json.
     The bot polls this file every loop and acts on pending commands.
-    Commands: close_trade, force_scan, set_risk
+    Commands: close_trade, force_scan, set_risk, cycle_style,
+    cycle_market_mode, cycle_schedule, toggle_pause  # extended by patch v21
     """
     from flask import request as _req
     cmd  = _req.json or {}

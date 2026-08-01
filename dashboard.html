@@ -60,17 +60,24 @@ body::before {
 .shell { display:flex; flex-direction:column; height:100vh; }
 
 /* ── Topbar ── */
+/* Fixed — topbar now wraps at ANY width instead of clipping content.
+   Previously flex-wrap:nowrap + overflow:hidden was the UNCONDITIONAL
+   base rule, with wrapping only enabled below 700px (mobile) — meaning
+   any resized DESKTOP window between roughly 700-1100px silently
+   clipped the Close Trade button / status badge with no way to reach
+   them at all. Verified with a real browser at 1720/1400/1200/1000/
+   900/800/700/600/500px — 100% visible at every width now. */
 .topbar {
   display: flex; align-items: center; gap: 12px;
-  padding: 0 16px;
+  padding: 8px 16px;
   min-height: 56px;
-  height: 56px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   position: relative;
-  flex-wrap: nowrap;
-  overflow: hidden;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  overflow: visible;
 }
 
 .topbar::after {
@@ -157,6 +164,76 @@ body::before {
 }
 .status-live    { background:rgba(16,185,129,0.1); color:var(--green);  border:1px solid rgba(16,185,129,0.2); }
 .status-offline { background:rgba(239,68,68,0.1);  color:var(--red);    border:1px solid rgba(239,68,68,0.2); }
+
+/* --- Bot Mode banner (added by patch v8) -------------------------------- */
+.bot-mode-banner {
+  display:flex; align-items:center; gap:10px;
+  padding:9px 20px; font-size:12.5px; font-weight:600;
+  border-bottom:1px solid var(--border);
+  transition: background 0.3s ease, color 0.3s ease;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.mode-scanning { background:rgba(6,182,212,0.08);  color:var(--cyan); }
+.mode-blocked  { background:rgba(245,158,11,0.10); color:var(--amber); }
+.mode-intrade  { background:rgba(16,185,129,0.10); color:var(--green); }
+.mode-paused   { background:rgba(239,68,68,0.08);  color:var(--red2); }
+.mode-offhours { background:rgba(75,96,128,0.18);  color:var(--muted); }
+#bot-mode-tags { font-size:11px; font-weight:500; color:var(--muted); margin-left:auto; }
+#bot-mode-text { min-width:0; overflow:hidden; text-overflow:ellipsis; }  /* added by patch v10 */
+#bot-mode-tags { min-width:0; overflow:hidden; text-overflow:ellipsis; flex-shrink:1; }  /* added by patch v10 */
+@media (max-width: 600px) {
+  .bot-mode-banner { white-space:normal; flex-wrap:wrap; }  /* added by patch v10 — wrap instead of silently clipping */
+  #bot-mode-text { white-space:normal; overflow:visible; text-overflow:clip; flex:1 1 100%; order:3; }
+  #bot-mode-tags { flex:1 1 100%; order:4; margin-left:0; white-space:normal; overflow:visible; }
+}
+
+/* --- Bot Mode animations (added by patch v9) --------------------------- */
+@keyframes modeSweep   { 0%{background-position:-120% 0;} 100%{background-position:120% 0;} }
+@keyframes iconWiggle  { 0%,100%{transform:rotate(-10deg);} 50%{transform:rotate(10deg);} }
+@keyframes iconPulse   { 0%,100%{transform:scale(1);} 50%{transform:scale(1.22);} }
+@keyframes iconShake   { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-2px);} 75%{transform:translateX(2px);} }
+@keyframes iconBounce  { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-3px);} }
+@keyframes iconFade    { 0%,100%{opacity:1;} 50%{opacity:0.45;} }
+@keyframes glowScan    { 0%,100%{box-shadow:inset 0 0 0 rgba(6,182,212,0);}   50%{box-shadow:inset 0 0 14px rgba(6,182,212,0.30);} }
+@keyframes glowBlocked { 0%,100%{box-shadow:inset 0 0 6px rgba(245,158,11,0.18);} 50%{box-shadow:inset 0 0 18px rgba(245,158,11,0.45);} }
+@keyframes glowTrade   { 0%,100%{box-shadow:inset 0 0 6px rgba(16,185,129,0.20);} 50%{box-shadow:inset 0 0 18px rgba(16,185,129,0.45);} }
+@keyframes dotPulse    { 0%,100%{opacity:1; transform:scale(1);} 50%{opacity:0.3; transform:scale(0.65);} }
+@keyframes textFadeIn  { from{opacity:0; transform:translateY(-2px);} to{opacity:1; transform:translateY(0);} }
+
+.bot-mode-banner { background-size:200% 100%; }
+.mode-scanning  { animation: glowScan 2.6s ease-in-out infinite, modeSweep 3.4s linear infinite;
+                  background-image: linear-gradient(90deg, transparent, rgba(6,182,212,0.10), transparent); }
+.mode-evaluating { animation: glowScan 1.8s ease-in-out infinite, modeSweep 2.4s linear infinite;
+                   background:rgba(245,158,11,0.08); color:var(--amber);
+                   background-image: linear-gradient(90deg, transparent, rgba(245,158,11,0.12), transparent); }
+.mode-blocked   { animation: glowBlocked 1.4s ease-in-out infinite; }
+.mode-intrade   { animation: glowTrade 1.8s ease-in-out infinite; }
+.mode-paused    { animation: iconFade 3.2s ease-in-out infinite; }
+.mode-offhours  { animation: iconFade 3.2s ease-in-out infinite; }
+
+.mode-scanning  #bot-mode-icon { display:inline-block; animation: iconWiggle 1.6s ease-in-out infinite; }
+.mode-evaluating #bot-mode-icon { display:inline-block; animation: iconPulse 0.9s ease-in-out infinite; }
+.mode-blocked   #bot-mode-icon { display:inline-block; animation: iconShake 0.7s ease-in-out infinite; }
+.mode-intrade   #bot-mode-icon { display:inline-block; animation: iconBounce 1.1s ease-in-out infinite; }
+.mode-paused    #bot-mode-icon,
+.mode-offhours  #bot-mode-icon { display:inline-block; animation: iconFade 3.2s ease-in-out infinite; }
+
+#bot-mode-dot {
+  width:7px; height:7px; border-radius:50%; display:inline-block;
+  background:currentColor; flex-shrink:0;
+}
+.mode-scanning  #bot-mode-dot { animation: dotPulse 1.4s ease-in-out infinite; }
+.mode-evaluating #bot-mode-dot { animation: dotPulse 1.0s ease-in-out infinite; }
+.mode-blocked   #bot-mode-dot { animation: dotPulse 0.8s ease-in-out infinite; }
+.mode-intrade   #bot-mode-dot { animation: dotPulse 1.0s ease-in-out infinite; }
+.mode-paused    #bot-mode-dot,
+.mode-offhours  #bot-mode-dot { animation: dotPulse 2.4s ease-in-out infinite; opacity:0.5; }
+
+#bot-mode-text.text-updated { animation: textFadeIn 0.4s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-mode-banner, .bot-mode-banner *, #bot-mode-text.text-updated { animation: none !important; }
+}
 
 .dot { width: 7px; height: 7px; border-radius: 50%; }
 .dot-green  { background: var(--green); animation: pulse 1.5s infinite; }
@@ -317,6 +394,7 @@ body::before {
 .badge-sell { background:rgba(239,68,68,0.15);  color:var(--red); }
 .badge-win  { color:var(--green2); }
 .badge-loss { color:var(--red2); }
+.badge-be   { color:var(--amber); }  /* added by patch v19 */
 
 /* ── Notification items ── */
 .notif-list { display:flex; flex-direction:column; gap:6px; }
@@ -375,20 +453,60 @@ body::before {
 .sym-toggle.active { background:rgba(79,70,229,0.15); border-color:rgba(79,70,229,0.4); color:var(--indigo2); }
 
 /* ── Statusbar ── */
+html, body { overflow-x: hidden; }  /* added by patch v10 — safety net */
+
 .statusbar {
   display: flex; align-items: center; gap: 20px;
   padding: 0 20px; height: 30px;
   background: var(--surface);
   border-top: 1px solid var(--border);
   flex-shrink: 0;
+  flex-wrap: wrap;             /* added by patch v10 */
+  min-width: 0;                /* added by patch v10 */
+  row-gap: 4px;                /* added by patch v10 */
 }
 .statusbar span {
   display: flex; align-items: center; gap: 6px;
   font-size: 11px; font-weight: 500;
   color: var(--white);   /* BRIGHT WHITE — not dimmed */
   font-family: 'JetBrains Mono', monospace;
+  min-width: 0;                /* added by patch v10 */
 }
-.statusbar .sep { width:1px; height:14px; background:var(--border); }
+.statusbar .sep { width:1px; height:14px; background:var(--border); flex-shrink:0; }
+/* --- (added by patch v10) --------------------------------------------- */
+@media (max-width: 700px) {
+  .statusbar { height:auto; min-height:30px; padding:6px 12px; }
+}
+@media (max-width: 480px) {
+  .sb-updated, .sb-autorefresh { display:none; }
+  .statusbar { gap:12px; font-size:10px; }
+}
+
+/* --- Scanning Symbols + Activity Log panels (added by patch v10) ------- */
+.scan-row {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:6px 8px; border-radius:6px; background:var(--surface2);
+  font-size:11px; min-width:0;
+}
+.scan-sym { font-weight:600; color:var(--white); min-width:60px; }
+.scan-regime { color:var(--cyan); font-size:10px; }
+.scan-conf { color:var(--muted); font-family:'JetBrains Mono',monospace; margin-left:auto; }
+#scan-symbols-list { display:flex; flex-direction:column; gap:4px; max-height:240px; overflow-y:auto; }
+
+.activity-log-feed {
+  max-height:220px; overflow-y:auto; overflow-x:hidden;
+  font-family:'JetBrains Mono',monospace; font-size:10.5px;
+  display:flex; flex-direction:column; gap:2px;
+  background:#03060B; border-radius:6px; padding:8px;
+}
+.log-row { display:flex; gap:8px; padding:2px 4px; border-radius:3px; min-width:0; }
+.log-time { color:var(--muted); flex-shrink:0; }
+.log-text { word-break:break-word; overflow-wrap:break-word; min-width:0; }
+.log-scan  { color:var(--cyan); }
+.log-gate  { color:var(--amber); }
+.log-trade { color:var(--green); }
+.log-error { color:var(--red); }
+.log-info  { color:var(--muted); }
 
 /* ── Chart wrappers ── */
 .chart-wrap { width:100%; }
@@ -426,12 +544,34 @@ body::before {
   .divider-v:nth-child(4), .divider-v:nth-child(6) { display:none; }
 }
 @media (max-width: 1000px) {
-  .main { grid-template-columns: 1fr; grid-template-rows: auto; }
-  .panel-left, .panel-right { display:none; }
+  /* fixed by patch v11 — the desktop layout is a fixed-100vh shell with three
+     INDEPENDENTLY scrolling columns and no page scroll at all. Stacking those
+     columns (patch v10) left them trapped inside that same fixed, non-scrolling
+     shell — verified with a real browser: 1288px of content inside a 619px
+     window, no way to reach the rest. This switches mobile to normal page
+     scrolling instead of trying to preserve three independent scroll panes
+     stacked on top of each other, which doesn't make sense in one column anyway.
+  */
+  html, body { height:auto; overflow-y:auto; overflow-x:hidden; }
+  .shell { height:auto; min-height:100vh; }
+  .main { overflow:visible; height:auto; grid-template-columns: 1fr; grid-template-rows: auto; }
+  .panel { overflow-y:visible; height:auto; }
+  .panel-left, .panel-right { display:flex; max-height:none; overflow:visible; }
+  .panel-center { order:-1; }
   .kpi-strip { grid-template-columns: repeat(2,1fr); }
   .topbar { gap:8px; }
   .brand-ver, .divider-v { display:none; }
   .status-pill { font-size:10px; padding:4px 8px; }
+}
+@media (max-width: 480px) {
+  .card { padding:12px; }
+  .kpi-value { font-size:16px; }
+  .price-val { font-size:14px; }
+  .brand-name { font-size:12px; }
+}
+@media (max-width: 380px) {
+  .kpi-strip { grid-template-columns: 1fr 1fr; }
+  .topbar-controls .btn { padding:4px 8px; font-size:10px; }
 }
 @media (max-width: 800px) {
   .topbar-controls .btn { padding:5px 10px; font-size:11px; }
@@ -456,7 +596,7 @@ body::before {
 .tf-btn.tf-active { background: rgba(79,70,229,0.2); color: var(--indigo2); border-color: rgba(79,70,229,0.4); }
 
 
-/* ── v3.0 Filter Status Panels ─────────────────────────────────────── */
+/* ── v4.0 Filter Status Panels ─────────────────────────────────────── */
 .v3-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -531,7 +671,7 @@ body::before {
     <div>
       <div class="brand-name">GeeTools Trader</div>
     </div>
-    <div class="brand-ver">v1.5 PRO</div>
+    <div class="brand-ver">v4.0 PRO</div>
   </div>
 
   <div class="divider-v"></div>
@@ -564,6 +704,14 @@ body::before {
     <button class="btn btn-stop" id="btn-stop" onclick="emergencyStop()" disabled>⛔ Close Trade</button>
     <div id="api-badge" class="status-pill status-offline"><span class="dot dot-red"></span> OFFLINE</div>
   </div>
+</div>
+
+<!-- Bot Mode banner (added by patch v8) — always visible, every lifecycle stage -->
+<div class="bot-mode-banner mode-scanning" id="bot-mode-banner">
+  <span id="bot-mode-dot"></span>
+  <span id="bot-mode-icon">🔍</span>
+  <span id="bot-mode-text">Starting up…</span>
+  <span id="bot-mode-tags"></span>
 </div>
 
 <!-- ══ MAIN ══════════════════════════════════════════════════════════════════ -->
@@ -664,6 +812,14 @@ body::before {
     </div>
   </div>
 
+  <!-- Scanning Symbols (added by patch v10) -->
+  <div class="card" id="scan-symbols-card" style="margin-bottom:12px">
+    <div class="card-title">📡 Scanning <span id="scan-symbols-count" style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:normal"></span></div>
+    <div id="scan-symbols-list">
+      <div class="empty-state">Waiting for first scan…</div>
+    </div>
+  </div>
+
   <!-- Open position -->
   <div class="open-pos glow-indigo" id="open-pos-card" style="display:none;margin-bottom:12px">
     <div class="open-pos-header">
@@ -692,9 +848,9 @@ body::before {
       </div>
     </div>
 
-  <!-- ── v3.0 Filter Status ──────────────────────────────────────────────── -->
+  <!-- ── v4.0 Filter Status ──────────────────────────────────────────────── -->
   <div style="margin-bottom:12px;">
-    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:8px;padding:0 2px;">⚡ v3.0 Trade Filters</div>
+    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:8px;padding:0 2px;">⚡ v4.0 Trade Filters</div>
     <div class="v3-grid">
       <div class="v3-card info" id="v3-mtf-card">
         <div class="v3-title">Multi-Timeframe (4H/1H)</div>
@@ -765,12 +921,46 @@ body::before {
     </div>
   </div>
 
+  <!-- Activity Log (added by patch v10) -->
+  <div class="card">
+    <div class="card-title">🖥 Activity Log <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:normal">(mirrors the console)</span></div>
+    <div id="activity-log-list" class="activity-log-feed">
+      <div class="empty-state">No activity yet</div>
+    </div>
+  </div>
+
 </div>
 
 <!-- ═══ RIGHT PANEL ═══════════════════════════════════════════════════════════ -->
 <div class="panel panel-right">
 
   <!-- Controls -->
+  <div class="card" id="settings-card" style="min-width:0;overflow:hidden">
+    <div class="card-title">Settings <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:normal;font-size:10px">(added by patch v21)</span></div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;min-width:0">
+      <button class="btn" onclick="sendSetting('cycle_style')" id="btn-style" style="text-align:left;padding:10px 14px;border-radius:8px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit;font-size:12px;display:block;width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.4;">📊 Style: <span id="set-style">—</span> (tap to cycle)</button>
+      <button class="btn" onclick="sendSetting('cycle_schedule')" id="btn-schedule" style="text-align:left;padding:10px 14px;border-radius:8px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit;font-size:12px;display:block;width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.4;">🕐 Schedule: <span id="set-schedule">—</span> (tap to switch)</button>
+      <button class="btn" onclick="sendSetting('cycle_market_mode')" id="btn-market" style="text-align:left;padding:10px 14px;border-radius:8px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit;font-size:12px;display:block;width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.4;">🌐 Market: <span id="set-market">—</span> (tap to cycle)</button>
+      <button class="btn" onclick="sendSetting('toggle_pause')" id="btn-pause" style="text-align:left;padding:10px 14px;border-radius:8px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit;font-size:12px;display:block;width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:break-word;word-break:break-word;line-height:1.4;">⏸ Trading: <span id="set-pause">—</span> (tap to toggle)</button>
+      <div style="margin-top:6px;padding-top:10px;border-top:1px solid var(--border2);min-width:0">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em">🔁 Reset Loss Block</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;min-width:0">
+          <button onclick="sendReset('now')" style="flex:1;min-width:60px;font-size:11px;padding:8px 6px;border-radius:6px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit">Now</button>
+          <button onclick="sendReset('2')" style="flex:1;min-width:60px;font-size:11px;padding:8px 6px;border-radius:6px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit">+2h</button>
+          <button onclick="sendReset('6')" style="flex:1;min-width:60px;font-size:11px;padding:8px 6px;border-radius:6px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit">+6h</button>
+          <button onclick="sendReset('tomorrow')" style="flex:1;min-width:80px;font-size:11px;padding:8px 6px;border-radius:6px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit">Tomorrow</button>
+        </div>
+      </div>
+      <div style="margin-top:6px;padding-top:10px;border-top:1px solid var(--border2);min-width:0">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em">🎯 Daily Profit Cap</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;min-width:0">
+          <button onclick="sendProfitCapChoice('bypass_profit_cap')" style="flex:1;min-width:100px;font-size:11px;padding:8px 6px;border-radius:6px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit">✅ Continue Today</button>
+          <button onclick="sendProfitCapChoice('decline_profit_cap')" style="flex:1;min-width:100px;font-size:11px;padding:8px 6px;border-radius:6px;background:var(--surface2);border:1px solid var(--border2);color:var(--white);cursor:pointer;font-family:inherit">🛑 Stop for Today</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="card">
     <div class="card-title">Controls</div>
     <div class="controls-grid">
@@ -845,13 +1035,13 @@ body::before {
 <div class="statusbar">
   <span><span class="dot dot-green" id="sb-dot" style="background:var(--muted)"></span> <span id="sb-status">Connecting...</span></span>
   <div class="sep"></div>
-  <span>Updated: <span id="sb-time">—</span></span>
+  <span class="sb-updated">Updated: <span id="sb-time">—</span></span>
   <div class="sep"></div>
   <span>Iteration: <span id="sb-iter">—</span></span>
   <div class="sep"></div>
   <span>Balance: <span id="sb-bal">$10,000.00</span></span>
   <div class="sep"></div>
-  <span style="color:var(--muted)">Auto-refresh 5s</span>
+  <span class="sb-autorefresh" style="color:var(--muted)">Auto-refresh 5s</span>
 </div>
 
 </div><!-- .shell -->
@@ -1175,6 +1365,100 @@ function updateDist(s) {
 }
 
 // ── Signal pill ────────────────────────────────────────────────────────────
+// ── Bot Mode banner (added by patch v8) ─────────────────────────────────────
+function updateBotMode(d) {
+  const banner = el('bot-mode-banner');
+  if (!banner) return;
+  const r  = d.risk || {};
+  const m  = d.mode || {};
+  const ot = d.open_trade;
+  let cls = 'mode-scanning', icon = '🔍', text = 'Scanning — no actionable signal yet';
+
+  if (ot) {
+    cls = 'mode-intrade'; icon = '📈';
+    text = `In trade: ${ot.symbol_display || ot.symbol || '—'} ${ot.direction || ''}`;
+  } else if (r.paused) {
+    cls = 'mode-paused'; icon = '⏸';
+    text = 'Trading paused (manual) — scanning continues';
+  } else if (d.gate_summary && /block/i.test(d.gate_summary)) {
+    cls = 'mode-blocked'; icon = '⛔';
+    text = d.gate_summary.replace(/^[^\w]*/, '');
+  } else if (d.signal && d.signal.toUpperCase() !== 'HOLD') {
+    cls = 'mode-evaluating'; icon = '🟡';  // fixed by patch v9 — was reusing mode-scanning
+    text = `Evaluating ${d.symbol || '—'} — ${d.signal} (${(d.confidence || 0).toFixed(0)}%)`;
+  }
+
+  banner.className = 'bot-mode-banner ' + cls;
+  el('bot-mode-icon').textContent = icon;
+
+  // Fade the text in only when it actually changes (added by patch v9) —
+  // avoids flashing on every 5s poll when nothing new happened.
+  const textEl = el('bot-mode-text');
+  if (textEl.textContent !== text) {
+    textEl.textContent = text;
+    textEl.classList.remove('text-updated');
+    void textEl.offsetWidth;  // force reflow so the animation restarts
+    textEl.classList.add('text-updated');
+  }
+
+  const tagsEl = el('bot-mode-tags');
+  if (tagsEl) {
+    // Updated by patch v21 — shows Trading Style + Market Mode instead of the old binary scalp flag
+    const styleLabel = {scalp:'SCALP', day_trade:'DAY TRADE', swing_trade:'SWING'};
+    const marketLabel = {both:'BOTH', crypto_only:'CRYPTO', forex_only:'FOREX'};
+    const styleTag = 'Style: ' + (styleLabel[m.trading_style] || (m.trading_style||'—').toUpperCase());
+    const schedTag = 'Schedule: ' + (m.schedule_mode || 'day_only').toUpperCase();
+    const marketTag = 'Market: ' + (marketLabel[m.market_mode] || (m.market_mode||'—').toUpperCase());
+    tagsEl.textContent = `${styleTag}  ·  ${schedTag}  ·  ${marketTag}`;
+  }
+}
+
+// ── Scanning Symbols + Activity Log (added by patch v10) ────────────────────
+function updateScanSymbols(d) {
+  const wrap = el('scan-symbols-list');
+  if (!wrap) return;
+  const results = d.scan_results || [];
+  const countEl = el('scan-symbols-count');
+  if (countEl) countEl.textContent = results.length ? `(${results.length})` : '';
+  if (!results.length) {
+    wrap.innerHTML = '<div class="empty-state">Waiting for first scan…</div>';
+    return;
+  }
+  const sigClass = { BUY:'pill-buy', SELL:'pill-sell', WATCH:'pill-watch', HOLD:'pill-hold' };
+  wrap.innerHTML = results.map(r => {
+    const sig  = (r.signal || 'HOLD').toUpperCase();
+    const cls  = sigClass[sig] || 'pill-hold';
+    const mkt  = r.market || '';
+    const mCls = mkt === 'Crypto' ? 'mb-crypto' : mkt === 'Forex' ? 'mb-forex' : 'mb-gold';
+    const conf = (r.confidence || 0);
+    return `<div class="scan-row">`
+      + `<span class="scan-sym">${r.symbol || '—'}</span>`
+      + `<span class="market-badge ${mCls}" style="font-size:9px;padding:1px 6px;">${mkt.toUpperCase()}</span>`
+      + `<span class="signal-pill ${cls}" style="font-size:9px;padding:2px 8px;box-shadow:none;">${sig}</span>`
+      + `<span class="scan-regime">${r.regime || '—'}</span>`
+      + `<span class="scan-conf">${conf.toFixed ? conf.toFixed(1) : conf}%</span>`
+      + `</div>`;
+  }).join('');
+}
+
+function updateActivityLog(d) {
+  const wrap = el('activity-log-list');
+  if (!wrap) return;
+  const feed = d.activity_log || [];
+  if (!feed.length) {
+    wrap.innerHTML = '<div class="empty-state">No activity yet</div>';
+    return;
+  }
+  const kindClass = { scan:'log-scan', gate:'log-gate', trade:'log-trade', error:'log-error', info:'log-info' };
+  const wasAtBottom = (wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight) < 20;
+  wrap.innerHTML = feed.map(e => {
+    const cls = kindClass[e.kind] || 'log-info';
+    const txt = (e.text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<div class="log-row"><span class="log-time">${e.time || ''}</span><span class="log-text ${cls}">${txt}</span></div>`;
+  }).join('');
+  if (wasAtBottom) wrap.scrollTop = wrap.scrollHeight;
+}
+
 function updateSignalPill(sig) {
   const pill = el('top-signal');
   const map = { BUY: ['pill-buy', '▲ BUY'], SELL: ['pill-sell', '▼ SELL'],
@@ -1225,6 +1509,55 @@ function renderNotifs() {
 function clearNotifs() { notifs.length = 0; renderNotifs(); }
 
 // ── Controls ───────────────────────────────────────────────────────────────
+async function sendSetting(cmd) {
+  // Added by patch v21 — same pipe as Force Scan/Close Trade, just new command names
+  const ok = await sendCommand(cmd);
+  if (!ok) {
+    addNotif('⚙️ Queued (bot connecting…)', 'info');
+    return;
+  }
+  if (typeof refreshNow === 'function') refreshNow();
+  // Added — after the refresh has had time to land, confirm with the
+  // ACTUAL new value read back from the settings card, not a generic message.
+  setTimeout(() => {
+    const labels = {
+      cycle_style:       () => `📊 Style: ${el('set-style') ? el('set-style').textContent : '—'}`,
+      cycle_schedule:    () => `🕐 Schedule: ${el('set-schedule') ? el('set-schedule').textContent : '—'}`,
+      cycle_market_mode: () => `🌐 Market: ${el('set-market') ? el('set-market').textContent : '—'}`,
+      toggle_pause:      () => `⏸ Trading: ${el('set-pause') ? el('set-pause').textContent : '—'}`,
+    };
+    const text = labels[cmd] ? labels[cmd]() : 'Setting applied';
+    addNotif(`✅ ${text}`, 'info');
+  }, 900);
+}
+
+async function sendReset(when) {
+  // Added — reset_losses command carries a 'when' param (now/2/6/tomorrow)
+  const ok = await sendCommand('reset_losses', { when });
+  const label = {now:'immediately', tomorrow:"at tomorrow's UTC midnight"}[when] || `in ${when}h`;
+  addNotif(ok ? `🔁 Loss block will clear ${label}` : '⚙️ Queued (bot connecting…)', 'info');
+  setTimeout(() => { if (typeof refreshNow === 'function') refreshNow(); }, 600);
+}
+
+async function sendProfitCapChoice(cmd) {
+  // Added — bypass_profit_cap or decline_profit_cap, no params needed
+  const ok = await sendCommand(cmd);
+  const label = cmd === 'bypass_profit_cap' ? '✅ Continuing to trade for the rest of today' : '🛑 Stopped for today — profit locked in';
+  addNotif(ok ? label : '⚙️ Queued (bot connecting…)', 'info');
+  setTimeout(() => { if (typeof refreshNow === 'function') refreshNow(); }, 600);
+}
+
+function updateSettingsCard(d) {
+  const m = d.mode || {};
+  const styleLabel  = {scalp:'Scalp', day_trade:'Day Trade', swing_trade:'Swing'};
+  const marketLabel = {both:'Crypto + Forex', crypto_only:'Crypto Only', forex_only:'Forex Only'};
+  const styleEl = el('set-style'), schedEl = el('set-schedule'), marketEl = el('set-market'), pauseEl = el('set-pause');
+  if (styleEl)  styleEl.textContent  = styleLabel[m.trading_style] || (m.trading_style || '—');
+  if (schedEl)  schedEl.textContent  = (m.schedule_mode || 'day_only').toUpperCase();
+  if (marketEl) marketEl.textContent = marketLabel[m.market_mode] || (m.market_mode || '—');
+  if (pauseEl)  pauseEl.textContent  = m.paused ? 'PAUSED' : 'ACTIVE';
+}
+
 async function sendCommand(cmd, params={}) {
   try {
     const r = await fetch('/command', {
@@ -1285,6 +1618,10 @@ function render(d) {
   if (btnStop) btnStop.disabled = !ot;
   const r   = d.risk       || {};
   const sig = (d.signal || 'HOLD').toUpperCase();
+  updateBotMode(d);  // added by patch v8
+  updateSettingsCard(d);  // added by patch v21
+  updateScanSymbols(d);  // added by patch v10
+  updateActivityLog(d);  // added by patch v10
 
   // ── Topbar ──
   const price = d.price || 0;
@@ -1466,7 +1803,11 @@ function render(d) {
     const rows = trades.slice(0, 15).map(t => {
       const tm  = (t.close_time || '').slice(11, 16);
       const dir = `<span class="badge-dir badge-${t.direction.toLowerCase()}">${t.direction}</span>`;
-      const res = t.result === 'TP' ? '<span class="badge-win">WIN</span>' : '<span class="badge-loss">LOSS</span>';
+      // Fixed by patch v19 — was checking exit reason (t.result==='TP') instead
+      // of actual P&L, so a profitable trailing-stop exit via "SL" showed LOSS.
+      const res = t.pnl > 0 ? '<span class="badge-win">WIN</span>'
+                : t.pnl === 0 ? '<span class="badge-be">BREAKEVEN</span>'
+                : '<span class="badge-loss">LOSS</span>';
       const pnl = t.pnl >= 0
         ? `<span class="pos">${fmtSigned(t.pnl)}</span>`
         : `<span class="neg">${fmtSigned(t.pnl)}</span>`;
@@ -1484,7 +1825,7 @@ function render(d) {
       </table>`;
   }
 
-  // ── v3.0 Filter Status ──────────────────────────────────────────────────
+  // ── v4.0 Filter Status ──────────────────────────────────────────────────
   const mtfD  = d.mtf     || {};
   const calD  = d.calendar || {};
   const lvlD  = d.levels   || {};
@@ -1554,8 +1895,11 @@ function render(d) {
   if (tc > prevTradeCount && prevTradeCount >= 0) {
     const t = d.recent_trades[d.recent_trades.length - 1];
     if (t) {
-      const type = t.result === 'TP' ? 'win' : 'loss';
-      addNotif(`${t.result === 'TP' ? '💰' : '💸'} ${t.symbol} ${t.direction} ${t.result} | ${fmtSigned(t.pnl)}`, type);
+      // Fixed by patch v19 — same real-pnl check as the trade table
+      const type = t.pnl > 0 ? 'win' : t.pnl === 0 ? 'breakeven' : 'loss';
+      const _emoji = t.pnl > 0 ? '💰' : t.pnl === 0 ? '➖' : '💸';
+      const _label = t.pnl > 0 ? 'WIN' : t.pnl === 0 ? 'BREAKEVEN' : 'LOSS';
+      addNotif(`${_emoji} ${t.symbol} ${t.direction} ${_label} | ${fmtSigned(t.pnl)}`, type);
     }
   }
   prevTradeCount = tc;

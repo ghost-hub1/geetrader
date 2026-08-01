@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — Statistics Engine
+GeeTools Trader v4.0 — Statistics Engine
 Win rate, Sharpe, Sortino, Profit Factor, Drawdown, Streaks
 """
 from typing import List, Dict
@@ -8,7 +8,35 @@ import math
 import config
 
 
-def compute(trades: List[Dict], start_balance: float) -> Dict:
+def compute_stats_by_symbol(trades):
+    """Added. Groups closed trades by symbol and computes win rate, P&L,
+    and profit factor per symbol — so symbol-exclusion decisions can be
+    made from real data instead of memory/anecdote."""
+    from collections import defaultdict
+    groups = defaultdict(list)
+    for t in trades:
+        sym = t.get('symbol_display', t.get('symbol', '?'))
+        groups[sym].append(t)
+
+    out = {}
+    for sym, tlist in groups.items():
+        wins   = [t for t in tlist if t.get('pnl', 0) > 0]
+        losses = [t for t in tlist if t.get('pnl', 0) < 0]
+        total_pnl  = sum(t.get('pnl', 0) for t in tlist)
+        gross_win  = sum(t.get('pnl', 0) for t in wins)
+        gross_loss = sum(abs(t.get('pnl', 0)) for t in losses)
+        out[sym] = {
+            'trades':      len(tlist),
+            'wins':        len(wins),
+            'losses':      len(losses),
+            'win_rate':    round(len(wins) / len(tlist) * 100, 1) if tlist else 0,
+            'total_pnl':   round(total_pnl, 2),
+            'profit_factor': round(gross_win / max(gross_loss, 0.01), 2),
+        }
+    return out
+
+
+def compute(trades: List[Dict], start_balance: float) -> Dict:  # fixed by fixup — was wrongly renamed
     if not trades:
         return _empty(start_balance)
 

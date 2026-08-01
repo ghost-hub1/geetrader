@@ -1,4 +1,4 @@
-"""Logging setup for GeeTools Trader v1.5"""
+"""Logging setup for GeeTools Trader v4.0"""
 import logging
 import os
 from logging.handlers import RotatingFileHandler

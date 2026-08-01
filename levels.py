@@ -1,5 +1,5 @@
 """
-GeeTools Trader v3.0 — Support & Resistance Level Detection
+GeeTools Trader v4.0 — Support & Resistance Level Detection
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHY THIS MATTERS:
   Price doesn't move randomly. It tends to bounce at the same price

@@ -246,6 +246,13 @@ def compute_signal(ind: Dict, regime: Regime, symbol: str = "UNKNOWN",
         except Exception:
             pass
 
+    # Found and fixed by patch v22 — `threshold` was used below on lines that
+    # run BEFORE it was ever assigned. Any time the RSI/Stoch exhaustion guard
+    # actually fired (real market extremes — RSI>80 or <20), this crashed with
+    # UnboundLocalError. Moved the assignment up so the guard can use it.
+    threshold  = getattr(config.trading, "min_confidence", 62)
+    watch_line = threshold * 0.82
+
     # --- PATCH v4.1: RSI & STOCHASTIC EXHAUSTION GUARD ---
     rsi_val = ind.get("rsi", 50.0)
     stoch_k = ind.get("stoch_k", 50.0)
@@ -260,9 +267,6 @@ def compute_signal(ind: Dict, regime: Regime, symbol: str = "UNKNOWN",
         log.signals.warning(f"[{symbol}] BUY signal suppressed due to extreme overbought exhaustion (RSI: {rsi_val:.1f}, StochK: {stoch_k:.1f})")
         buy_final = min(buy_final, threshold - 1.0)
     # ----------------------------------------------------
-
-    threshold  = getattr(config.trading, "min_confidence", 62)
-    watch_line = threshold * 0.82
     best_score = max(buy_final, sell_final)
 
     if buy_final >= sell_final and buy_final >= threshold:

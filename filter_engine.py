@@ -1,6 +1,6 @@
 from volume_guard import apply_volume_weighted_pattern_score, is_valid_reversal_pattern
 """
-GeeTools Trader v3.0 — Smart Filter Engine
+GeeTools Trader v4.0 — Smart Filter Engine
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 The old approach: every filter is a hard binary block.
 Signal says BUY → MTF block → trade dies. End of story.

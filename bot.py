@@ -1,6 +1,6 @@
 from session import is_weekend_pause, can_trade_now, can_scan_symbol, is_forex_weekend_closed  # added by patch v2
 """
-GeeTools Trader v3.0 — Main Bot Loop
+GeeTools Trader v4.0 — Main Bot Loop
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 New in v3.0:
   + Multi-timeframe confirmation (1H/1H/15M must agree)
@@ -16,6 +16,7 @@ New in v3.0:
 import time
 import sys
 from datetime import datetime
+from collections import deque  # added by patch v10
 from typing import Optional, Dict, List
 
 from rich.console import Console
@@ -33,7 +34,7 @@ from brokers.base     import Candle, Symbol
 from indicators       import compute_all
 from signals          import compute_signal, detect_regime, Signal
 from risk             import RiskEngine
-from trade_stats      import compute as compute_stats, equity_curve
+from trade_stats      import compute as compute_stats, equity_curve, compute_stats_by_symbol  # added compute_stats_by_symbol
 from timeframes       import check_mtf_alignment
 from news_guard       import check_calendar
 from levels           import detect_levels
@@ -97,7 +98,12 @@ def scan_all(registry: BrokerRegistry):
     best_conf = 0
     results   = []
 
-    for broker, sym in pairs:
+    import random  # added by patch v14
+    for _i, (broker, sym) in enumerate(pairs):
+        if _i > 0:
+            # Added by patch v14 — small random jitter between symbol fetches so
+            # requests don't land at perfectly robotic fixed intervals.
+            time.sleep(random.uniform(0.3, 1.2))
         try:
             candles_raw = broker.fetch_candles(sym.name, config.trading.interval)
             price       = broker.fetch_price(sym.name)
@@ -167,7 +173,7 @@ def _console_print(sym_display, market, price, ind, sig, risk_eng,
 
     ts = datetime.now().strftime("%H:%M:%S")
     _console.rule(
-        f"[bold white]GeeTools Trader v3.0[/]  [cyan]#{iteration}[/]  [dim]{ts}[/]",
+        f"[bold white]GeeTools Trader v4.0[/]  [cyan]#{iteration}[/]  [dim]{ts}[/]",
         style="dim blue"
     )
 
@@ -381,9 +387,18 @@ def run():
         # Send Telegram notification
         stats = compute_stats(storage.get_trades(), START_BALANCE)
         tg.notify_trade_close(record, pnl_usd, risk_eng.balance, "MANUAL", stats)
+        _log_feed(f"TRADE CLOSED [{source.upper()}] @ {price_val:,.4f} | PnL ${pnl_usd:+.2f}", kind="trade")  # added by patch v10
 
         open_trade = None
         return pnl_usd, price_val
+
+    def force_scan():
+        """Restored by fixup patch (originally patch v6). Triggers an
+        immediate rescan next tick — same effect as the dashboard's Force
+        Scan button, exposed to Telegram."""
+        nonlocal iteration
+        iteration = 1
+        _console.print("  [cyan]⚡ Force scan triggered from Telegram[/]")
 
     tg.start_command_listener(
         get_trade_context_fn=_get_trade_context,
@@ -397,19 +412,42 @@ def run():
         toggle_schedule_fn=lambda: risk_eng.set_schedule_mode(
             '24_7' if getattr(getattr(config, 'schedule', None), 'trading_mode', 'day_only') == 'day_only' else 'day_only'),
         toggle_pause_fn=lambda: risk_eng.set_paused(not risk_eng.paused),
+        force_scan_fn=force_scan,                                         # restored by fixup patch
+        cycle_style_fn=lambda: risk_eng.cycle_trading_style(),            # completes patch v21
+        cycle_market_mode_fn=lambda: risk_eng.cycle_market_mode(),        # completes patch v21
+        reset_losses_fn=lambda when: risk_eng.reset_consecutive_losses(when),  # added
+        reset_daily_loss_fn=lambda when: risk_eng.reset_daily_loss(when),  # added
+        bypass_profit_cap_fn=lambda: risk_eng.bypass_profit_cap_today(),  # added
+        decline_profit_cap_fn=lambda: risk_eng.decline_profit_cap_bypass(),  # added
+        exclude_symbol_fn=lambda sym: (
+            config.excluded_symbols.append(sym) if sym not in config.excluded_symbols else None
+        ),  # added
+        include_symbol_fn=lambda sym: (
+            config.excluded_symbols.remove(sym) if sym in config.excluded_symbols else None
+        ),  # added
+        get_symbol_stats_fn=lambda: compute_stats_by_symbol(storage.get_trades()),  # added
     )
+    def _get_active_trades_for_heartbeat():
+        """Fixed by patch v17. The previous version used locals() inside a
+        lambda, which can never actually reach the main loop's `price`
+        variable through a closure — current_price silently always fell
+        back to entry, making unrealized P&L permanently show $0.00 and
+        duration always show '?m'. This reuses the same live-price fetch
+        /status already uses correctly."""
+        t, _ = _get_trade_context()
+        if not t:
+            return []
+        try:
+            open_dt = datetime.fromisoformat(t.get("open_time", ""))
+            t["duration_mins"] = int((datetime.now() - open_dt).total_seconds() / 60)
+        except Exception:
+            t["duration_mins"] = "?"
+        t["risk_usd"] = open_trade.get("risk_usd", 0.0) if open_trade else 0.0
+        return [t]
+
     tg.start_periodic_heartbeat(
-        get_active_trades_fn=lambda: ([{
-            **open_trade,
-            "current_price": locals().get("price", open_trade.get("entry", 0.0)),
-            "unrealized_pnl": round(
-                ((locals().get("price", open_trade["entry"]) - open_trade["entry"])
-                 if open_trade.get("direction") == "BUY" 
-                 else (open_trade["entry"] - locals().get("price", open_trade["entry"])))
-                * open_trade.get("qty", 0.0), 2
-            )
-        }] if open_trade else []),
-        get_balance_fn=lambda: risk_eng.balance if 'risk_eng' in locals() else START_BALANCE,
+        get_active_trades_fn=_get_active_trades_for_heartbeat,
+        get_balance_fn=lambda: risk_eng.balance,  # fixed by patch v17 — was locals()-gated, always False
         interval_minutes=15,
         only_if_active=True
     )
@@ -427,12 +465,23 @@ def run():
     last_lvl   = None
     last_pat   = None
     last_gate_summary = None  # added by patch v6 — shown in /status even mid-scan
+    _activity_log = deque(maxlen=150)  # added by patch v10
+
+    def _log_feed(text: str, kind: str = "info"):
+        """Added by patch v10. Feeds the dashboard's Activity Log panel with
+        the same key events the console prints — for when the console isn't
+        visible (e.g. controlling the VPS from Termius on mobile)."""
+        _activity_log.append({
+            "time": datetime.now().strftime("%H:%M:%S"),
+            "text": text,
+            "kind": kind,  # scan | gate | trade | error | info
+        })
 
     storage.load_trades()
     registry.ping_all()
 
     _console.rule("[bold cyan]🚀 GeeTools Trader v4.0[/]", style="cyan")
-    _console.print("  [dim]New in v3.0:[/] Multi-Timeframe ·  News Guard · S/R Levels · Patterns · Trailing Stop")
+    _console.print("  [dim]New in v4.0:[/] Multi-Timeframe ·  News Guard · S/R Levels · Patterns · Trailing Stop")
     for b in registry.all_brokers():
         syms = ", ".join(s.display for s in b.get_symbols())
         _console.print(f"  [{_market_color(b.market_type.value)}][{b.market_type.value}][/] {b.name.upper()} — {syms}")
@@ -466,6 +515,30 @@ def run():
                 elif _cmd == "force_scan":
                     iteration = 1   # forces rescan next tick
                     _console.print("  [cyan]⚡ Force scan triggered from dashboard[/]")
+                elif _cmd == "cycle_style":  # added by patch v21
+                    _new_style = risk_eng.cycle_trading_style()
+                    _console.print(f"  [cyan]📊 Trading style -> {_new_style} (from dashboard)[/]")
+                elif _cmd == "cycle_market_mode":  # added by patch v21
+                    _new_mode = risk_eng.cycle_market_mode()
+                    _console.print(f"  [cyan]🌐 Market mode -> {_new_mode} (from dashboard)[/]")
+                elif _cmd == "reset_losses":  # added
+                    _when = str(_cd.get("params", {}).get("when", "now"))
+                    risk_eng.reset_consecutive_losses(_when)
+                    _console.print(f"  [cyan]🔁 Consecutive-loss block reset ({_when}) (from dashboard)[/]")
+                elif _cmd == "bypass_profit_cap":  # added
+                    risk_eng.bypass_profit_cap_today()
+                    _console.print(f"  [cyan]🎯 Daily profit cap bypassed for today (from dashboard)[/]")
+                elif _cmd == "decline_profit_cap":  # added
+                    risk_eng.decline_profit_cap_bypass()
+                    _console.print(f"  [cyan]🛑 Stopped trading for today at the profit cap (from dashboard)[/]")
+                elif _cmd == "cycle_schedule":  # added by patch v21
+                    _cur_sched = getattr(getattr(config, 'schedule', None), 'trading_mode', 'day_only')
+                    _new_sched = '24_7' if _cur_sched == 'day_only' else 'day_only'
+                    risk_eng.set_schedule_mode(_new_sched)
+                    _console.print(f"  [cyan]🕐 Schedule -> {_new_sched} (from dashboard)[/]")
+                elif _cmd == "toggle_pause":  # added by patch v21
+                    risk_eng.set_paused(not risk_eng.paused)
+                    _console.print(f"  [cyan]{'⏸ Paused' if risk_eng.paused else '▶️ Resumed'} (from dashboard)[/]")
             except Exception:
                 pass   # server not ready yet or no command pending
 
@@ -492,6 +565,17 @@ def run():
 
                 # Update trailing stop every tick
                 open_trade = risk_eng.update_trail(open_trade, price)
+
+                # ── PARTIAL PROFIT-TAKING (added) ────────────────────────────
+                if risk_eng.check_partial_tp(open_trade, price):
+                    open_trade, _partial_qty, _partial_pnl = risk_eng.apply_partial_close(open_trade, price)
+                    risk_eng.balance += _partial_pnl  # realize partial profit into balance now
+                    _console.print(
+                        f"\n  [bold cyan][PARTIAL TP][/] {open_trade.get('symbol_display', open_trade['symbol'])} "
+                        f"banked ${_partial_pnl:+.2f} on {_partial_qty} units — SL now breakeven, remainder rides toward TP2"
+                    )
+                    log.runtime.info(f"PARTIAL TP: banked ${_partial_pnl:+.2f}, remainder {open_trade['qty']} units")
+                    tg.notify_partial_close(open_trade, _partial_pnl, _partial_qty, risk_eng.balance)
 
                 # ── OPPOSING SIGNAL / REVERSAL CHECK ─────────────────────────
                 sig_type = sig["signal"].value if hasattr(sig["signal"], "value") else str(sig["signal"])
@@ -525,8 +609,11 @@ def run():
                     d       = open_trade["direction"]
                     pnl_pts = (exit_price - open_trade["entry"]) if d == "BUY" \
                               else (open_trade["entry"] - exit_price)
-                    pnl_usd = round(pnl_pts * open_trade["qty"], 2)
-                    risk_eng.on_close(pnl_usd)
+                    _final_portion_pnl = round(pnl_pts * open_trade["qty"], 2)  # added — may be < full original qty
+                    _partial_pnl_earlier = open_trade.get("partial_pnl", 0.0)   # added
+                    pnl_usd = round(_partial_pnl_earlier + _final_portion_pnl, 2)  # TRUE total outcome, added
+                    risk_eng.on_close(_final_portion_pnl, classification_pnl=pnl_usd)  # only credit final portion; classify by total
+                    risk_eng.record_symbol_result(open_trade.get("symbol", "?"), pnl_usd)  # added — cooldown tracking
 
                     record = {
                         **open_trade,
@@ -542,6 +629,9 @@ def run():
                     if exit_reason == "TIME":
                         emoji = "⏱ TIME EXIT"
                         ec    = "bold yellow" if pnl_usd >= 0 else "bold red"
+                    elif pnl_usd == 0:
+                        emoji = "➖ BREAKEVEN"  # added by patch v18 — was mislabeled LOSS
+                        ec    = "bold yellow"
                     else:
                         emoji = "💰 WIN" if pnl_usd > 0 else "💸 LOSS"
                         ec    = "bold green" if pnl_usd > 0 else "bold red"
@@ -595,6 +685,12 @@ def run():
             else:
                 if iteration % scan_every == 1 or iteration == 1:
                     best, scan_results = scan_all(registry)
+                    _log_feed(  # added by patch v10
+                        f"Scanned {len(scan_results)} symbols — best: {best.symbol.display} "
+                        f"{best.signal} @ {best.confidence}%" if best
+                        else f"Scanned {len(scan_results)} symbols — no actionable signal",
+                        kind="scan",
+                    )
                 else:
                     best = None
 
@@ -606,6 +702,21 @@ def run():
                 ] if scan_results else ([best] if best and best.signal not in ("HOLD","WATCH") else [])
                 candidates = sorted(candidates, key=lambda r: r.confidence, reverse=True)
 
+                if not candidates and scan_results:
+                    # Added by patch v15 — no actionable candidate this tick, but keep
+                    # the dashboard's header/mode-banner/signal-gauges consistent with
+                    # the freshest scan instead of showing a stale BUY/SELL/blocked
+                    # reading left over from whenever a candidate last WAS actionable.
+                    _top = max(scan_results, key=lambda r: r.confidence)
+                    best  = _top  # safe — candidates is empty, so no trade opens this tick regardless
+                    price = _top.price
+                    ind   = _top.indicators
+                    sig   = compute_signal(
+                        _top.indicators, detect_regime(_top.indicators),
+                        symbol=_top.symbol.name, candles=_to_dicts(_top.candles)
+                    )
+                    last_gate_summary = None  # nothing was actually gated this tick
+
                 _trade_opened_this_scan = False
                 for _candidate in candidates[:3]:  # try top 3 candidates
                   if _trade_opened_this_scan:
@@ -616,9 +727,12 @@ def run():
                     if not can:
                         _console.print(f"  [yellow]⚠ Trade blocked: {reason}[/]")
                         if "Daily" in reason and risk_eng.should_notify_daily_cap():  # added by patch v2
-                            tg.notify_risk_warning(
-                                f"{reason} — no more trades today. Scanning continues for tomorrow's setup."
-                            )
+                            if "profit target" in reason.lower():  # added — offer the bypass choice
+                                tg.notify_profit_cap_reached(reason, risk_eng.balance)
+                            else:
+                                tg.notify_risk_warning(
+                                    f"{reason} — no more trades today. Scanning continues for tomorrow's setup."
+                                )
                         break  # risk block applies to all candidates
                     else:
                         sym_name  = best.symbol.name
@@ -630,6 +744,13 @@ def run():
                         if not _can_trade_sched:
                             _console.print(f"  [dim]🕐 SKIP: {best.symbol.display} — {_sched_reason}[/]")
                             direction = None  # skip this scan
+
+                        # ── Per-symbol post-loss cooldown (added) ────────────
+                        if direction is not None:
+                            _cooling, _cooldown_reason = risk_eng.is_symbol_cooling_down(sym_name)
+                            if _cooling:
+                                _console.print(f"  [dim]🧊 SKIP: {best.symbol.display} — {_cooldown_reason}[/]")
+                                direction = None
 
                         if direction is not None:
                             # ── SMART FILTER GATE ────────────────────────────
@@ -670,6 +791,7 @@ def run():
                                 open_trades=open_list, ind=ind,
                             )
                             last_gate_summary = gate.summary  # added by patch v6
+                            _log_feed(gate.summary, kind="gate")  # added by patch v10
 
                             # Show gate result in terminal
                             if gate.approved:
@@ -822,6 +944,19 @@ def run():
                     "name":    last_pat.strongest_pattern.name if last_pat and last_pat.strongest_pattern else None,
                 },
                 "gate_summary": last_gate_summary,  # added by patch v6
+                "mode": risk_eng.get_settings(),  # added by patch v8 (scalp/schedule/paused)
+                "scan_results": [  # added by patch v10
+                    {
+                        "symbol":     r.symbol.display,
+                        "symbol_raw": r.symbol.name,
+                        "market":     r.market,
+                        "signal":     r.signal,
+                        "confidence": r.confidence,
+                        "regime":     r.regime,
+                    }
+                    for r in locals().get("scan_results", []) or []
+                ],
+                "activity_log": list(_activity_log),  # added by patch v10
                 "session": {
                     "name":     _cur_session.name,
                     "quality":  _cur_session.quality,

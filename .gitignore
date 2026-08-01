@@ -1,9 +1,12 @@
 .env
+*.env
+config/secrets.yaml
+data/*.json
+data/*.csv
+data/runtime_state.json
+*.log
+logs/
 __pycache__/
 *.pyc
-*.bak
-*.bak_*
-data/
-logs/
 .venv/
 venv/

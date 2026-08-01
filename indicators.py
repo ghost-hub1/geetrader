@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — Indicators
+GeeTools Trader v4.0 — Indicators
 EMA, RSI, ATR, ADX, MACD, Bollinger, VWAP, StochRSI, Momentum
 """
 from typing import List, Dict, Optional

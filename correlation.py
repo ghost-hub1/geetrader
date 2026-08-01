@@ -1,5 +1,5 @@
 """
-GeeTools Trader v3.0 — Correlation & Exposure Filter
+GeeTools Trader v4.0 — Correlation & Exposure Filter
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHY THIS MATTERS:
   BTC and ETH move together about 80-85% of the time.

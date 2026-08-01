@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — Storage
+GeeTools Trader v4.0 — Storage
 Handles all data persistence: trades, stats, signals, dashboard, equity
 """
 import json

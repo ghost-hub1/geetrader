@@ -31,6 +31,7 @@ from typing import Optional, List, Dict, Any, Callable
 
 import requests
 import logger as log
+import config  # added — needed for excluded_symbols in _handle_symbols
 
 TELEGRAM_API = "https://api.telegram.org/bot"
 _last_sent   = {}       # rate limiting: don't spam same message type
@@ -80,15 +81,19 @@ def _get_config():
 
     return token, chat_id, (enabled and bool(token) and bool(chat_id))
 
-def _send_raw(token: str, chat_id: str, text: str) -> bool:
-    """Send a message via Telegram Bot API. Returns True on success."""
+def _send_raw(token: str, chat_id: str, text: str, keyboard: dict = None) -> bool:
+    """Send a message via Telegram Bot API. Returns True on success.
+    keyboard added — optional inline keyboard, same as command-reply messages."""
     try:
         url  = f"{TELEGRAM_API}{token}/sendMessage"
-        resp = requests.post(url, json={
+        _payload = {
             "chat_id":    chat_id,
             "text":       text,
             "parse_mode": "HTML",
-        }, timeout=8)
+        }
+        if keyboard:  # added
+            _payload["reply_markup"] = keyboard
+        resp = requests.post(url, json=_payload, timeout=8)
         return resp.status_code == 200
     except Exception as e:
         log.errors.warning(f"[Telegram] Send failed: {e}")
@@ -121,7 +126,24 @@ def send(message: str, key: str = "general", rate_limit: int = 0):
     ).start()
 
 
+def send_with_keyboard(message: str, keyboard: dict, key: str = "general", rate_limit: int = 0):
+    """Added. Same as send(), but with an inline keyboard attached — for
+    notifications that need the person to make an actual choice."""
+    token, chat_id, enabled = _get_config()
+    if not enabled:
+        return
+    if rate_limit > 0 and _rate_limited(key, rate_limit):
+        return
+    threading.Thread(
+        target=_send_raw, args=(token, chat_id, message, keyboard), daemon=True
+    ).start()
+
+
 # ── Notification templates ─────────────────────────────────────────────────────
+
+# --- Shared formatting (redesign patch) ---------------------------------
+DIVIDER = "┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
+
 
 def notify_trade_open(trade: dict, confidence: float, session_name: str = ""):
     d        = trade.get('direction', '?')
@@ -133,19 +155,45 @@ def notify_trade_open(trade: dict, confidence: float, session_name: str = ""):
     emoji    = "🟢" if d == "BUY" else "🔴"
 
     msg = (
-        f"{emoji} <b>TRADE OPENED</b>\n"
-        f"━━━━━━━━━━━━━━━━\n"
-        f"<b>{symbol}</b>  {d}\n"
-        f"Entry: <code>{entry:,.4f}</code>\n"
-        f"SL:    <code>{sl:,.4f}</code>\n"
-        f"TP:    <code>{tp1:,.4f}</code>\n"
-        f"Risk:  ${risk:.2f}\n"
-        f"Conf:  {confidence:.0f}%\n"
-        f"{'Session: ' + session_name if session_name else ''}\n"
-        f"<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
+        f"{emoji} <b>TRADE OPENED — {d}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>{symbol}</b>\n\n"
+        f"<pre>\n"  # fixed by pre-tag newline patch — was missing gap for copy-icon
+        f"{'Entry':<8}{entry:>18,.4f}\n"
+        f"{'Stop':<8}{sl:>18,.4f}\n"
+        f"{'Target':<8}{tp1:>18,.4f}\n"
+        f"</pre>\n"
+        f"<blockquote>"  # added — distinct colored block, closest Telegram allows to a different background
+        f"🎯 Confidence: <b>{confidence:.0f}%</b>\n"
+        f"💵 Risk: <b>${risk:.2f}</b>\n"
+        f"{'🕐 ' + session_name if session_name else ''}"
+        f"</blockquote>\n"
+        f"\n<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
     )
     send(msg, key="trade_open", rate_limit=30)
     log.runtime.info("[Telegram] Trade open notification sent")
+
+
+def notify_partial_close(trade: dict, partial_pnl: float, partial_qty: float, balance: float):
+    """Added. Sent the instant TP1 is hit and partial profit is banked."""
+    symbol = trade.get('symbol_display', trade.get('symbol', '?'))
+    d      = trade.get('direction', '?')
+    pnl_str = f"{'+' if partial_pnl >= 0 else ''}{partial_pnl:.2f}"
+    msg = (
+        f"🟡 <b>PARTIAL PROFIT TAKEN</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>{symbol}</b>  {d}\n\n"
+        f"<pre>\n"
+        f"{'Qty closed':<12}{partial_qty:>10.4f}\n"
+        f"{'Banked':<12}{pnl_str:>10}\n"
+        f"</pre>\n"
+        f"🛡️ Stop moved to breakeven on the remainder — it can no longer turn\n"
+        f"this trade into a net loss.\n"
+        f"🎯 Remainder now riding toward TP2\n"
+        f"⚖️ Balance: <b>${balance:,.2f}</b>\n\n"
+        f"<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
+    )
+    send(msg, key="partial_close", rate_limit=5)
 
 
 def notify_trade_close(trade: dict, pnl: float, balance: float,
@@ -156,34 +204,38 @@ def notify_trade_close(trade: dict, pnl: float, balance: float,
     exit_p = trade.get('exit', 0)
 
     if result == "TP" or pnl > 0:
-        emoji   = "💰"
-        header  = "WIN"
-        pnl_str = f"+${pnl:.2f}"
+        emoji, header = "💰", "WIN"
+        pnl_str = f"+{pnl:.2f}"
     elif result == "MANUAL":
-        emoji   = "⛔"
-        header  = "MANUAL CLOSE"
-        pnl_str = f"{'+' if pnl >= 0 else ''}${pnl:.2f}"
+        emoji, header = "⛔", "MANUAL CLOSE"
+        pnl_str = f"{'+' if pnl >= 0 else ''}{pnl:.2f}"
+    elif pnl == 0:
+        emoji, header = "➖", "BREAKEVEN"
+        pnl_str = f"{pnl:.2f}"
     else:
-        emoji   = "💸"
-        header  = "LOSS"
-        pnl_str = f"-${abs(pnl):.2f}"
+        emoji, header = "💸", "LOSS"
+        pnl_str = f"-{abs(pnl):.2f}"
 
     msg = (
         f"{emoji} <b>TRADE CLOSED — {header}</b>\n"
-        f"━━━━━━━━━━━━━━━━\n"
-        f"<b>{symbol}</b>  {d}\n"
-        f"Entry: <code>{entry:,.4f}</code>\n"
-        f"Exit:  <code>{exit_p:,.4f}</code>\n"
-        f"P&L:   <b>{pnl_str}</b>\n"
-        f"Balance: ${balance:,.2f}\n"
+        f"{DIVIDER}\n\n"
+        f"<b>{symbol}</b>  {d}\n\n"
+        f"<pre>\n"
+        f"{'Entry':<8}{entry:>18,.4f}\n"
+        f"{'Exit':<8}{exit_p:>18,.4f}\n"
+        f"{'P&L':<8}{pnl_str:>18}\n"
+        f"</pre>\n"
+        f"<blockquote>"  # added — distinct colored block, closest Telegram allows to a different background
+        f"⚖️ Balance: <b>${balance:,.2f}</b>"
     )
     if stats:
         wr = stats.get('win_rate', 0)
         tf = stats.get('total_trades', 0)
         pf = stats.get('profit_factor', 0)
-        msg += f"WR: {wr:.0f}% | Trades: {tf} | PF: {pf:.2f}\n"
+        msg += f"\n📊 WR {wr:.0f}%  ·  Trades {tf}  ·  PF {pf:.2f}"
+    msg += "</blockquote>\n"
 
-    msg += f"<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
+    msg += f"\n<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
     send(msg, key="trade_close", rate_limit=10)
 
 
@@ -199,12 +251,11 @@ def notify_active_trade_status(active_trades: List[Dict[str, Any]], balance: flo
     pnl_sign = "+" if unrealized_pnl >= 0 else ""
 
     msg = (
-        f"⏱️ <b>ACTIVE TRADE LOG & STATUS</b>\n"
-        f"━━━━━━━━━━━━━━━━\n"
-        f"Active Positions: <b>{total_trades}</b>\n"
-        f"Floating P&L: <b>{pnl_emoji} {pnl_sign}${unrealized_pnl:.2f}</b>\n"
-        f"Account Balance: ${balance:,.2f}\n"
-        f"━━━━━━━━━━━━━━━━\n"
+        f"⏱️ <b>ACTIVE TRADE LOG</b>\n"
+        f"{DIVIDER}\n\n"
+        f"📌 Positions: <b>{total_trades}</b>\n"
+        f"{pnl_emoji} Floating P&L: <b>{pnl_sign}${unrealized_pnl:.2f}</b>\n"
+        f"⚖️ Balance: <b>${balance:,.2f}</b>\n\n"
     )
 
     for i, trade in enumerate(active_trades, start=1):
@@ -217,13 +268,21 @@ def notify_active_trade_status(active_trades: List[Dict[str, Any]], balance: flo
         pnl      = trade.get('unrealized_pnl', 0.0)
         duration = trade.get('duration_mins', '?')
 
-        trade_pnl_str = f"{'+' if pnl >= 0 else ''}${pnl:.2f}"
+        risk_usd  = trade.get('risk_usd', 0.0)
+        available = balance - risk_usd
+        trade_pnl_str = f"{'+' if pnl >= 0 else ''}{pnl:.2f}"
+        dir_emoji = "🟢" if d == "BUY" else "🔴"
 
         msg += (
-            f"<b>#{i} {symbol} ({d})</b>\n"
-            f"Entry: <code>{entry:,.4f}</code> | Cur: <code>{current:,.4f}</code>\n"
-            f"SL: <code>{sl:,.4f}</code> | TP: <code>{tp:,.4f}</code>\n"
-            f"P&L: <b>{trade_pnl_str}</b> | Open: {duration}m\n\n"
+            f"<b>#{i} {dir_emoji} {symbol} ({d})</b>\n"
+            f"<pre>\n"
+            f"{'Entry':<8}{entry:>18,.4f}\n"
+            f"{'Now':<8}{current:>18,.4f}\n"
+            f"{'Stop':<8}{sl:>18,.4f}\n"
+            f"{'Target':<8}{tp:>18,.4f}\n"
+            f"{'P&L':<8}{trade_pnl_str:>18}\n"
+            f"</pre>\n"
+            f"⏱️ Open {duration}m  ·  💵 Risked ${risk_usd:,.2f}  ·  Free ${available:,.2f}\n\n"
         )
 
     msg += f"<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
@@ -239,24 +298,50 @@ def notify_daily_summary(stats: dict, balance: float):
     pf   = stats.get('profit_factor', 0)
 
     emoji = "📈" if pnl >= 0 else "📉"
+    best_str  = f"+{best:,.2f}"
+    worst_str = f"-{abs(worst):,.2f}"
     msg = (
         f"{emoji} <b>DAILY SUMMARY</b>\n"
-        f"━━━━━━━━━━━━━━━━\n"
-        f"Balance: <b>${balance:,.2f}</b>\n"
-        f"P&L: <b>{'+' if pnl >= 0 else ''}${pnl:.2f}</b>\n"
-        f"Trades: {tf} | WR: {wr:.0f}%\n"
-        f"Profit Factor: {pf:.2f}\n"
-        f"Best: +${best:.2f} | Worst: -${abs(worst):.2f}\n"
+        f"{DIVIDER}\n\n"
+        f"⚖️ Balance: <b>${balance:,.2f}</b>\n"
+        f"💵 P&L: <b>{'+' if pnl >= 0 else ''}${pnl:.2f}</b>\n\n"
+        f"<pre>\n"
+        f"{'Trades':<14}{tf:>12}\n"
+        f"{'Win Rate':<14}{wr:>11.0f}%\n"
+        f"{'Profit Factor':<14}{pf:>12.2f}\n"
+        f"{'Best Trade':<14}{best_str:>12}\n"
+        f"{'Worst Trade':<14}{worst_str:>12}\n"
+        f"</pre>\n"
         f"<i>{datetime.now(timezone.utc).strftime('%Y-%m-%d')}</i>"
     )
     send(msg, key="daily_summary", rate_limit=3600)
 
 
+def notify_profit_cap_reached(reason: str, balance: float):
+    """Added. Sent once when the daily profit cap trips, offering an
+    explicit choice instead of just a notice."""
+    kb = {
+        "inline_keyboard": [
+            [{"text": "✅ Continue Trading Today", "callback_data": "profitcap:continue"}],
+            [{"text": "🛑 Stop for Today", "callback_data": "profitcap:stop"}],
+        ]
+    }
+    msg = (
+        f"🎯 <b>DAILY PROFIT TARGET REACHED</b>\n"
+        f"{DIVIDER}\n\n"
+        f"{reason}\n\n"
+        f"⚖️ Balance: <b>${balance:,.2f}</b>\n\n"
+        f"Lock in today's profit and stop, or keep trading for the rest\n"
+        f"of today?"
+    )
+    send_with_keyboard(msg, kb, key="profit_cap", rate_limit=60)
+
+
 def notify_risk_warning(reason: str):
     msg = (
         f"⚠️ <b>RISK WARNING</b>\n"
-        f"━━━━━━━━━━━━━━━━\n"
-        f"{reason}\n"
+        f"{DIVIDER}\n\n"
+        f"{reason}\n\n"
         f"<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
     )
     send(msg, key="risk_warning", rate_limit=300)
@@ -265,9 +350,9 @@ def notify_risk_warning(reason: str):
 def notify_news_guard(event_name: str, minutes: float):
     msg = (
         f"📰 <b>NEWS GUARD ACTIVE</b>\n"
-        f"━━━━━━━━━━━━━━━━\n"
-        f"Event: {event_name}\n"
-        f"Trading paused for ~{minutes:.0f} minutes\n"
+        f"{DIVIDER}\n\n"
+        f"Event: <b>{event_name}</b>\n"
+        f"⏱️ Paused for ~{minutes:.0f} minutes\n\n"
         f"<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>"
     )
     send(msg, key="news_guard", rate_limit=1800)
@@ -391,7 +476,17 @@ class TelegramCommandHandler:
                  close_trade_fn: Optional[Callable] = None, get_dashboard_fn: Optional[Callable] = None,
                  pause_fn: Optional[Callable] = None, resume_fn: Optional[Callable] = None,
                  get_settings_fn: Optional[Callable] = None, toggle_scalp_fn: Optional[Callable] = None,
-                 toggle_schedule_fn: Optional[Callable] = None, toggle_pause_fn: Optional[Callable] = None):
+                 toggle_schedule_fn: Optional[Callable] = None, toggle_pause_fn: Optional[Callable] = None,
+                 force_scan_fn: Optional[Callable] = None,
+                 cycle_style_fn: Optional[Callable] = None,
+                 cycle_market_mode_fn: Optional[Callable] = None,
+                 reset_losses_fn: Optional[Callable] = None,  # added
+                 reset_daily_loss_fn: Optional[Callable] = None,  # added
+                 exclude_symbol_fn: Optional[Callable] = None,    # added
+                 include_symbol_fn: Optional[Callable] = None,    # added
+                 get_symbol_stats_fn: Optional[Callable] = None,  # added
+                 bypass_profit_cap_fn: Optional[Callable] = None,   # added
+                 decline_profit_cap_fn: Optional[Callable] = None): # added
         self.token = token
         self.chat_id = str(allowed_chat_id)
         self.get_trade_context_fn = get_trade_context_fn
@@ -403,6 +498,16 @@ class TelegramCommandHandler:
         self.toggle_scalp_fn = toggle_scalp_fn            # added by patch v3
         self.toggle_schedule_fn = toggle_schedule_fn      # added by patch v3
         self.toggle_pause_fn = toggle_pause_fn            # added by patch v3
+        self.force_scan_fn = force_scan_fn                # restored by fixup patch
+        self.cycle_style_fn = cycle_style_fn              # completes patch v21
+        self.cycle_market_mode_fn = cycle_market_mode_fn  # completes patch v21
+        self.reset_losses_fn = reset_losses_fn            # added
+        self.reset_daily_loss_fn = reset_daily_loss_fn    # added
+        self.exclude_symbol_fn = exclude_symbol_fn        # added
+        self.include_symbol_fn = include_symbol_fn        # added
+        self.get_symbol_stats_fn = get_symbol_stats_fn    # added
+        self.bypass_profit_cap_fn = bypass_profit_cap_fn    # added
+        self.decline_profit_cap_fn = decline_profit_cap_fn  # added
         self.offset = 0
         self.is_running = False
 
@@ -463,6 +568,11 @@ class TelegramCommandHandler:
                 "/pause - Stop opening new trades (scanning continues)\n"
                 "/resume - Allow new trades again\n"
                 "/settings - Tap-to-toggle menu (scalp mode / schedule / pause)\n"
+                "/scan - Force an immediate rescan of all symbols\n"
+                "/reset - Clear the consecutive-loss OR daily-loss block\n"
+                "/symbols - Win rate / P&L breakdown by symbol\n"
+                "/exclude SYMBOL - Stop trading a symbol (e.g. /exclude XAUUSD)\n"
+                "/include SYMBOL - Resume trading a symbol\n"
                 "/close or /end - Manually close active trade\n"
                 "/help - Show this list"
             )
@@ -487,6 +597,21 @@ class TelegramCommandHandler:
 
         elif command == "/settings":
             self._handle_settings()
+
+        elif command == "/scan":
+            self._handle_scan()
+
+        elif command == "/reset":
+            self._handle_reset()
+
+        elif command == "/symbols":
+            self._handle_symbols()
+
+        elif command.startswith("/exclude"):
+            self._handle_exclude(command)
+
+        elif command.startswith("/include"):
+            self._handle_include(command)
 
     def _handle_status(self, full: bool = False):
         rich_msg = self._build_rich_status() if self.get_dashboard_fn else None
@@ -548,62 +673,74 @@ class TelegramCommandHandler:
 
         lines = []
         lines.append("📊 <b>GeeTools Trader — Live Status</b>")
-        lines.append("━━━━━━━━━━━━━━━━━━━━━━")
-        lines.append(f"<b>{esc(d.get('symbol'))}</b>  ({esc(d.get('market'))})   #{esc(d.get('iteration'))}")
-        lines.append(f"Price: <code>{d.get('price', 0):,.4f}</code>")
+        lines.append(DIVIDER)
+        lines.append("")
+        lines.append(f"<b>{esc(d.get('symbol'))}</b>  ({esc(d.get('market'))})  #{esc(d.get('iteration'))}")
+        lines.append(f"<code>{d.get('price', 0):,.4f}</code>")
+        lines.append("")
 
-        sig   = esc(d.get('signal'))
-        conf  = d.get('confidence', 0) or 0
+        sig    = esc(d.get('signal'))
+        conf   = d.get('confidence', 0) or 0
         regime = esc(d.get('regime'))
-        lines.append(f"Signal: <b>{sig}</b>  ({conf:.1f}% conf)   Regime: <b>{regime}</b>")
-        lines.append(f"Buy score: {d.get('buy_score', 0):.0f}%   Sell score: {d.get('sell_score', 0):.0f}%")
+        sig_emoji = {"BUY": "🟢", "SELL": "🔴", "WATCH": "🟡", "HOLD": "⚪"}.get(sig, "⚪")
+        lines.append(f"{sig_emoji} <b>{sig}</b>  ·  {conf:.0f}% confidence  ·  {regime}")
+        lines.append(f"Buy {d.get('buy_score', 0):.0f}%  vs  Sell {d.get('sell_score', 0):.0f}%")
+        lines.append("")
 
         ind = d.get("indicators") or {}
         if ind:
-            lines.append(
-                f"RSI {ind.get('rsi', 0):.1f}  ·  ADX {ind.get('adx', 0):.1f}  ·  "
-                f"MACD {ind.get('macd_hist', 0):+.5f}  ·  ATR {ind.get('atr', 0):.4f}"
-            )
-            lines.append(
-                f"VWAP {'▲ Above' if ind.get('price_vs_vwap', 0) >= 0 else '▼ Below'}  ·  "
-                f"Vol {ind.get('vol_ratio', 0):.2f}x  ·  "
-                f"Stoch {ind.get('stoch_k', 0):.0f}/{ind.get('stoch_d', 0):.0f}  ·  "
-                f"Mom {ind.get('momentum', 0):+.2f}%"
-            )
+            stoch_str = f"{ind.get('stoch_k', 0):.0f}/{ind.get('stoch_d', 0):.0f}"
+            vwap_str  = "Above" if ind.get('price_vs_vwap', 0) >= 0 else "Below"
+            lines.append("<pre>")
+            lines.append(f"{'RSI':<8}{ind.get('rsi', 0):>16.1f}")
+            lines.append(f"{'ADX':<8}{ind.get('adx', 0):>16.1f}")
+            lines.append(f"{'MACD':<8}{ind.get('macd_hist', 0):>+16.5f}")
+            lines.append(f"{'ATR':<8}{ind.get('atr', 0):>16.4f}")
+            lines.append(f"{'VWAP':<8}{vwap_str:>16}")
+            lines.append(f"{'Vol':<8}{ind.get('vol_ratio', 0):>15.2f}x")
+            lines.append(f"{'Stoch':<8}{stoch_str:>16}")
+            lines.append(f"{'Mom':<8}{ind.get('momentum', 0):>+15.2f}%")
+            lines.append("</pre>")
 
         bd = (d.get("breakdown") or {}).get("BUY" if conf and d.get('buy_score', 0) >= d.get('sell_score', 0) else "SELL", {})
         if bd:
-            parts = [f"{k[:4].capitalize()} {v:.0f}%" for k, v in bd.items()]
-            lines.append("Breakdown: " + "  ".join(parts))
+            lines.append("📐 <b>Breakdown</b>")
+            lines.append("<pre>")
+            for k, v in bd.items():
+                label = k.replace('_', ' ').capitalize()
+                lines.append(f"{label:<14}{v:>12.0f}%")
+            lines.append("</pre>")
 
         gate_summary = d.get("gate_summary")  # added by patch v6
         if gate_summary and not d.get("open_trade"):
-            lines.append(f"Gate: {esc(gate_summary)}")
+            lines.append(f"🎯 Gate: {esc(gate_summary)}")
 
         ctx_parts = []
         mtf = d.get("mtf") or {}
         if mtf.get("score") is not None:
-            ctx_parts.append(f"MTF {'✅' if mtf.get('aligned') else '❌'} {mtf.get('score', 0):.0f}%")
+            ctx_parts.append(f"{'✅' if mtf.get('aligned') else '❌'} MTF {mtf.get('score', 0):.0f}%")
         cal = d.get("calendar") or {}
         if cal:
-            ctx_parts.append(f"News {'CLEAR' if cal.get('safe', True) else 'BLOCKED'}")
+            ctx_parts.append(f"📰 {'CLEAR' if cal.get('safe', True) else 'BLOCKED'}")
         lvl = d.get("levels") or {}
         if lvl.get("zone"):
-            ctx_parts.append(f"Zone {lvl.get('zone')}")
+            ctx_parts.append(f"📍 {lvl.get('zone')}")
         pat = d.get("pattern") or {}
         if pat.get("name"):
-            ctx_parts.append(f"Pattern {pat.get('name')} ({pat.get('bias')})")
+            ctx_parts.append(f"🕯️ {pat.get('name')} ({pat.get('bias')})")
         if ctx_parts:
-            lines.append("  |  ".join(ctx_parts))
+            lines.append("  ·  ".join(ctx_parts))
 
         sess = d.get("session") or {}
         if sess:
             lines.append(
-                f"Session: {sess.get('name','—')} ({sess.get('quality','—')})"
+                f"🕐 {sess.get('name','—')} ({sess.get('quality','—')})"
                 f"{'  ⚠️ dead zone' if sess.get('dead_zone') else ''}"
             )
 
-        lines.append("━━━━━━━━━━━━━━━━━━━━━━")
+        lines.append("")
+        lines.append(DIVIDER)
+        lines.append("")
 
         risk = d.get("risk") or {}   # moved up by patch v3 so Total/Risked/Available can use it
         bal  = risk.get("balance", 0.0)
@@ -616,21 +753,28 @@ class TelegramCommandHandler:
             sl        = ot.get("sl", 0.0)
             tp        = ot.get("tp1", ot.get("tp", 0.0))
             upnl      = ((live - entry) if direction == "BUY" else (entry - live)) * ot.get("qty", 0.0)
-            trail     = " TRAILING" if ot.get("trail_activated") else ""
-            be        = " BREAKEVEN" if ot.get("breakeven_set") else ""
+            trail     = " 📈TRAIL" if ot.get("trail_activated") else ""
+            be        = " 🛡️BE" if ot.get("breakeven_set") else ""
+            dir_emoji = "🟢" if direction == "BUY" else "🔴"
             lines.append(
-                f"📌 <b>IN {direction}</b> {esc(ot.get('symbol_display', ot.get('symbol')))}"
-                f" @ {entry:,.4f}\n"
-                f"SL <code>{sl:,.4f}</code>  TP <code>{tp:,.4f}</code>  "
-                f"uPnL <b>{'+' if upnl >= 0 else ''}{upnl:.2f}</b>{trail}{be}"
+                f"📌 <b>{dir_emoji} {direction}</b> {esc(ot.get('symbol_display', ot.get('symbol')))}"
+                f" @ {entry:,.4f}{trail}{be}"
             )
+            upnl_str = f"{'+' if upnl >= 0 else ''}{upnl:.2f}"
+            lines.append("<pre>")
+            lines.append(f"{'Stop':<8}{sl:>18,.4f}")
+            lines.append(f"{'Target':<8}{tp:>18,.4f}")
+            lines.append(f"{'uPnL':<8}{upnl_str:>18}")
+            lines.append("</pre>")
             _risked = ot.get("risk_usd", 0.0)  # added by patch v3
             _avail  = bal - _risked
             lines.append(
-                f"Total <b>${bal:,.2f}</b>  ·  Risked <b>${_risked:,.2f}</b>  ·  Available <b>${_avail:,.2f}</b>"
+                f"💵 Total ${bal:,.2f}  ·  Risked ${_risked:,.2f}  ·  Free ${_avail:,.2f}"
             )
         else:
             lines.append("🟡 No open position — watching")
+
+        lines.append("")
 
         stats = d.get("stats") or {}
         if risk or stats:
@@ -638,8 +782,9 @@ class TelegramCommandHandler:
             wr = stats.get("win_rate", 0)
             trades = stats.get("total_trades", 0)
             total_pl = stats.get("total_pl", 0)
+            lines.append(f"⚖️ Balance: <b>${bal:,.2f}</b>")
             lines.append(
-                f"Balance <b>${bal:,.2f}</b>  ·  Session {'+' if spnl>=0 else ''}{spnl:.2f}  ·  "
+                f"📊 Session {'+' if spnl>=0 else ''}{spnl:.2f}  ·  "
                 f"WR {wr}%  ·  Trades {trades}  ·  P&L {'+' if total_pl>=0 else ''}{total_pl:.2f}"
             )
             cl = risk.get("consecutive_losses", 0)
@@ -648,6 +793,7 @@ class TelegramCommandHandler:
 
         updated = d.get("updated")
         if updated:
+            lines.append("")
             lines.append(f"<i>Updated: {updated}</i>")
 
         return "\n".join(lines)
@@ -739,28 +885,121 @@ class TelegramCommandHandler:
     def _handle_settings(self):
         self._send_keyboard(self._settings_text(), self._settings_keyboard())
 
+    def _handle_reset(self):
+        """Added. Shows options for clearing the consecutive-loss block."""
+        kb = {
+            "inline_keyboard": [
+                [{"text": "🔄 Reset Consecutive-Loss Now", "callback_data": "reset:now"}],
+                [{"text": "⏰ Consecutive-Loss in 2h", "callback_data": "reset:2"}],
+                [{"text": "⏰ Consecutive-Loss in 6h", "callback_data": "reset:6"}],
+                [{"text": "📅 Consecutive-Loss Tomorrow", "callback_data": "reset:tomorrow"}],
+                [{"text": "🔄 Reset Daily Loss Cap Now", "callback_data": "dreset:now"}],  # added
+                [{"text": "⏰ Daily Loss Cap in 2h", "callback_data": "dreset:2"}],  # added
+            ]
+        }
+        self._send_keyboard(
+            "🔁 <b>Reset Trading Blocks</b>\n"
+            f"{DIVIDER}\n\n"
+            "These are TWO separate blocks — check which one is actually\n"
+            "active with /status or /today before choosing:\n\n"
+            "<b>Consecutive-loss</b> — trips after repeated losing trades\n"
+            "<b>Daily loss cap</b> — trips once today's realized loss hits\n"
+            "the daily limit, independent of streaks",
+            kb,
+        )
+
+    def _handle_symbols(self):
+        """Added. Per-symbol win rate / P&L / profit factor breakdown."""
+        if not self.get_symbol_stats_fn:
+            self._reply("⚠️ Not available yet.")
+            return
+        stats = self.get_symbol_stats_fn() or {}
+        if not stats:
+            self._reply("📊 No closed trades yet.")
+            return
+        excluded = getattr(config, 'excluded_symbols', []) or []
+        lines = ["📊 <b>Performance by Symbol</b>", DIVIDER, ""]
+        for sym, s in sorted(stats.items(), key=lambda kv: kv[1]['total_pnl']):
+            tag = " 🚫 excluded" if sym.replace('/', '') in excluded or sym in excluded else ""
+            pnl_str = f"{'+' if s['total_pnl'] >= 0 else ''}{s['total_pnl']:.2f}"
+            lines.append(f"<b>{sym}</b>{tag}")
+            lines.append(
+                f"<pre>{'Trades':<10}{s['trades']:>8}\n"
+                f"{'Win Rate':<10}{s['win_rate']:>7.1f}%\n"
+                f"{'P&L':<10}{pnl_str:>8}\n"
+                f"{'PF':<10}{s['profit_factor']:>8.2f}</pre>"
+            )
+        lines.append(f"<i>{datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}</i>")
+        self._reply("\n".join(lines))
+
+    def _handle_exclude(self, command: str):
+        """Added. /exclude XAUUSD — stops scanning/trading that symbol."""
+        parts = command.split()
+        if len(parts) < 2:
+            self._reply("Usage: /exclude SYMBOL (e.g. /exclude XAUUSD)")
+            return
+        sym = parts[1].upper().replace('/', '')
+        if self.exclude_symbol_fn:
+            self.exclude_symbol_fn(sym)
+            self._reply(f"🚫 <b>{sym}</b> excluded — will not be scanned or traded.")
+        else:
+            self._reply("⚠️ Not connected.")
+
+    def _handle_include(self, command: str):
+        """Added. /include XAUUSD — resumes scanning/trading that symbol."""
+        parts = command.split()
+        if len(parts) < 2:
+            self._reply("Usage: /include SYMBOL (e.g. /include XAUUSD)")
+            return
+        sym = parts[1].upper().replace('/', '')
+        if self.include_symbol_fn:
+            self.include_symbol_fn(sym)
+            self._reply(f"✅ <b>{sym}</b> re-included — scanning/trading resumed.")
+        else:
+            self._reply("⚠️ Not connected.")
+
+    def _handle_scan(self):
+        """Restored by fixup patch (originally patch v6). Triggers an
+        immediate rescan — same as the dashboard's Force Scan button."""
+        if self.force_scan_fn:
+            self.force_scan_fn()
+            self._reply("⚡ <b>Force scan triggered.</b> Next tick will rescan all symbols.")
+        else:
+            self._reply("⚠️ Force scan not connected.")
+
     def _settings_text(self) -> str:
         s = self.get_settings_fn() if self.get_settings_fn else {}
+        style_label = {"scalp": "SCALP", "day_trade": "DAY TRADE", "swing_trade": "SWING"}
+        market_label = {"both": "CRYPTO + FOREX", "crypto_only": "CRYPTO ONLY", "forex_only": "FOREX ONLY"}
+        style = s.get('trading_style', 'scalp')
+        market = s.get('market_mode', 'both')
+        trading_emoji = "⏸️" if s.get('paused') else "▶️"
         return (
             "⚙️ <b>Bot Settings</b>\n"
-            "━━━━━━━━━━━━━━━━\n"
-            f"Scalp Mode: <b>{'ON' if s.get('scalp_enabled') else 'OFF'}</b>\n"
-            f"Schedule: <b>{s.get('schedule_mode', 'day_only').upper()}</b>\n"
-            f"Trading: <b>{'PAUSED' if s.get('paused') else 'ACTIVE'}</b>\n"
+            f"{DIVIDER}\n\n"
+            f"📊 Trading Style: <b>{style_label.get(style, style.upper())}</b>\n"
+            f"🕐 Schedule: <b>{s.get('schedule_mode', 'day_only').upper()}</b>\n"
+            f"🌐 Market Mode: <b>{market_label.get(market, market.upper())}</b>\n"
+            f"{trading_emoji} Trading: <b>{'PAUSED' if s.get('paused') else 'ACTIVE'}</b>\n"
             "\nTap a button to change."
         )
 
     def _settings_keyboard(self) -> dict:
         s = self.get_settings_fn() if self.get_settings_fn else {}
-        scalp_on = s.get("scalp_enabled", False)
+        style_label = {"scalp": "Scalp", "day_trade": "Day Trade", "swing_trade": "Swing"}
+        market_label = {"both": "Crypto + Forex", "crypto_only": "Crypto Only", "forex_only": "Forex Only"}
+        style    = s.get("trading_style", "scalp")
         sched    = s.get("schedule_mode", "day_only")
+        market   = s.get("market_mode", "both")
         paused   = s.get("paused", False)
         return {
             "inline_keyboard": [
-                [{"text": f"{'🟢' if scalp_on else '⚪'} Scalp Mode: {'ON' if scalp_on else 'OFF'} (tap to toggle)",
-                  "callback_data": "settings:scalp"}],
+                [{"text": f"📊 Style: {style_label.get(style, style)} (tap to cycle)",
+                  "callback_data": "settings:style"}],
                 [{"text": f"🕐 Schedule: {sched.upper()} (tap to switch)",
                   "callback_data": "settings:sched"}],
+                [{"text": f"🌐 Market: {market_label.get(market, market)} (tap to cycle)",
+                  "callback_data": "settings:market"}],
                 [{"text": f"{'⏸ PAUSED — tap to resume' if paused else '▶️ ACTIVE — tap to pause'}",
                   "callback_data": "settings:pause"}],
                 [{"text": "🔄 Refresh", "callback_data": "settings:refresh"}],
@@ -777,23 +1016,74 @@ class TelegramCommandHandler:
         cb_id      = callback.get("id")
         message_id = msg.get("message_id")
 
-        if data == "settings:scalp" and self.toggle_scalp_fn:
-            self.toggle_scalp_fn()
+        _settings_toast = None  # added — confirmation text for the toggles below
+        _style_labels  = {"scalp": "Scalp", "day_trade": "Day Trade", "swing_trade": "Swing"}
+        _market_labels = {"both": "Crypto + Forex", "crypto_only": "Crypto Only", "forex_only": "Forex Only"}
+        if data == "settings:style" and self.cycle_style_fn:
+            self.cycle_style_fn()
+            _s = self.get_settings_fn() if self.get_settings_fn else {}
+            _settings_toast = f"✅ Style: {_style_labels.get(_s.get('trading_style'), _s.get('trading_style', '?'))}"
         elif data == "settings:sched" and self.toggle_schedule_fn:
             self.toggle_schedule_fn()
+            _s = self.get_settings_fn() if self.get_settings_fn else {}
+            _settings_toast = f"✅ Schedule: {str(_s.get('schedule_mode', '?')).upper()}"
+        elif data == "settings:market" and self.cycle_market_mode_fn:
+            self.cycle_market_mode_fn()
+            _s = self.get_settings_fn() if self.get_settings_fn else {}
+            _settings_toast = f"✅ Market: {_market_labels.get(_s.get('market_mode'), _s.get('market_mode', '?'))}"
         elif data == "settings:pause" and self.toggle_pause_fn:
             self.toggle_pause_fn()
+            _s = self.get_settings_fn() if self.get_settings_fn else {}
+            _settings_toast = f"✅ Trading: {'Paused' if _s.get('paused') else 'Active'}"
+        elif data.startswith("reset:") and self.reset_losses_fn:  # added
+            _when = data.split(":", 1)[1]
+            self.reset_losses_fn(_when)
+            _label = {"now": "immediately", "tomorrow": "at tomorrow's UTC midnight"}.get(_when, f"in {_when}h")
+            if cb_id:
+                self._answer_callback(cb_id)
+            if message_id:
+                self._edit_message(message_id, f"✅ <b>Consecutive-loss block will clear {_label}.</b>", None)
+            return
+        elif data.startswith("dreset:") and self.reset_daily_loss_fn:  # added
+            _when = data.split(":", 1)[1]
+            self.reset_daily_loss_fn(_when)
+            _label = {"now": "immediately"}.get(_when, f"in {_when}h")
+            if cb_id:
+                self._answer_callback(cb_id)
+            if message_id:
+                self._edit_message(message_id, f"✅ <b>Daily loss cap will clear {_label}.</b>", None)
+            return
+        elif data == "profitcap:continue" and self.bypass_profit_cap_fn:  # added
+            self.bypass_profit_cap_fn()
+            if cb_id:
+                self._answer_callback(cb_id)
+            if message_id:
+                self._edit_message(message_id, "✅ <b>Continuing to trade for the rest of today.</b>", None)
+            return
+        elif data == "profitcap:stop" and self.decline_profit_cap_fn:  # added
+            self.decline_profit_cap_fn()
+            if cb_id:
+                self._answer_callback(cb_id)
+            if message_id:
+                self._edit_message(message_id, "🛑 <b>Stopped for today — today's profit is locked in.</b>", None)
+            return
         # "settings:refresh" falls through — just re-renders current state
 
         if cb_id:
-            self._answer_callback(cb_id)
+            self._answer_callback(cb_id, text=_settings_toast)  # added — shows the confirmation toast
         if message_id:
             self._edit_message(message_id, self._settings_text(), self._settings_keyboard())
 
-    def _answer_callback(self, callback_id: str):
+    def _answer_callback(self, callback_id: str, text: str = None):
+        """text added — shows as a small native toast popup at the top of
+        the screen the instant the button is tapped, without sending a new
+        chat message. Existing callers passing no text are unaffected."""
         try:
+            _payload = {"callback_query_id": callback_id}
+            if text:
+                _payload["text"] = text
             requests.post(f"{TELEGRAM_API}{self.token}/answerCallbackQuery",
-                          json={"callback_query_id": callback_id}, timeout=8)
+                          json=_payload, timeout=8)
         except Exception:
             pass
 
@@ -863,7 +1153,17 @@ def start_command_listener(get_trade_context_fn: Optional[Callable] = None, clos
                             get_dashboard_fn: Optional[Callable] = None, pause_fn: Optional[Callable] = None,
                             resume_fn: Optional[Callable] = None, get_settings_fn: Optional[Callable] = None,
                             toggle_scalp_fn: Optional[Callable] = None, toggle_schedule_fn: Optional[Callable] = None,
-                            toggle_pause_fn: Optional[Callable] = None):
+                            toggle_pause_fn: Optional[Callable] = None,
+                            force_scan_fn: Optional[Callable] = None,
+                            cycle_style_fn: Optional[Callable] = None,
+                            cycle_market_mode_fn: Optional[Callable] = None,
+                            reset_losses_fn: Optional[Callable] = None,  # added by fixup
+                            reset_daily_loss_fn: Optional[Callable] = None,  # added
+                            exclude_symbol_fn: Optional[Callable] = None,    # added
+                            include_symbol_fn: Optional[Callable] = None,    # added
+                            get_symbol_stats_fn: Optional[Callable] = None,  # added
+                            bypass_profit_cap_fn: Optional[Callable] = None,   # added
+                            decline_profit_cap_fn: Optional[Callable] = None): # added
     """Initializes and starts the Telegram Command Listener."""
     global _cmd_handler
     token, chat_id, enabled = _get_config()
@@ -875,6 +1175,16 @@ def start_command_listener(get_trade_context_fn: Optional[Callable] = None, clos
             pause_fn=pause_fn, resume_fn=resume_fn, get_settings_fn=get_settings_fn,
             toggle_scalp_fn=toggle_scalp_fn, toggle_schedule_fn=toggle_schedule_fn,
             toggle_pause_fn=toggle_pause_fn,
+            force_scan_fn=force_scan_fn,
+            cycle_style_fn=cycle_style_fn,
+            reset_losses_fn=reset_losses_fn,  # added by fixup
+            cycle_market_mode_fn=cycle_market_mode_fn,
+            reset_daily_loss_fn=reset_daily_loss_fn,    # added
+            exclude_symbol_fn=exclude_symbol_fn,        # added
+            include_symbol_fn=include_symbol_fn,        # added
+            get_symbol_stats_fn=get_symbol_stats_fn,    # added
+            bypass_profit_cap_fn=bypass_profit_cap_fn,    # added
+            decline_profit_cap_fn=decline_profit_cap_fn,  # added
         )
         _cmd_handler.start()
 

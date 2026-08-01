@@ -1,6 +1,6 @@
 from volume_guard import apply_volume_weighted_pattern_score, is_valid_reversal_pattern
 """
-GeeTools Trader v3.0 — Candlestick Pattern Recognition
+GeeTools Trader v4.0 — Candlestick Pattern Recognition
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHY THIS MATTERS:
   Candlestick patterns are visual footprints of market psychology.

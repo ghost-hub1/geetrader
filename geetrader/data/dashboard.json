@@ -1,0 +1,994 @@
+{
+  "updated": "2026-07-25T21:15:37.338224",
+  "version": "4.0",
+  "iteration": 416,
+  "price": 0,
+  "symbol": "\u2014",
+  "symbol_raw": "\u2014",
+  "chart_symbol": "\u2014",
+  "market": "\u2014",
+  "signal": "HOLD",
+  "confidence": 0,
+  "buy_score": 0,
+  "sell_score": 0,
+  "breakdown": {},
+  "regime": "\u2014",
+  "indicators": {},
+  "open_trade": null,
+  "stats": {
+    "total_trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "win_rate": 0,
+    "total_pl": 0,
+    "roi": 0,
+    "avg_win": 0,
+    "avg_loss": 0,
+    "expectancy": 0,
+    "profit_factor": 0,
+    "sharpe": 0,
+    "sortino": 0,
+    "max_drawdown": 0,
+    "max_dd_pct": 0,
+    "best_trade": 0,
+    "worst_trade": 0,
+    "win_streak": 0,
+    "loss_streak": 0,
+    "avg_hold_min": 0,
+    "gross_profit": 0,
+    "gross_loss": 0,
+    "balance": 10000.0
+  },
+  "equity": [
+    {
+      "time": "start",
+      "balance": 10000.0
+    }
+  ],
+  "api_health": [
+    {
+      "broker": "bybit",
+      "market": "Crypto",
+      "connected": false,
+      "latency_ms": 2,
+      "success_rate": 0.0,
+      "consecutive_fails": 1391,
+      "last_success": null
+    },
+    {
+      "broker": "oanda",
+      "market": "Forex",
+      "connected": true,
+      "configured": true,
+      "latency_ms": 544,
+      "success_rate": 100.0,
+      "consecutive_fails": 0
+    }
+  ],
+  "risk": {
+    "balance": 10000.0,
+    "session_pnl": 0.0,
+    "session_roi": 0.0,
+    "daily_loss": 0.0,
+    "daily_gain": 0.0,
+    "daily_profit_target": 300.0,
+    "daily_loss_limit": 200.0,
+    "last_risk_usd": 0.0,
+    "paused": false,
+    "consecutive_losses": 0,
+    "consecutive_wins": 0,
+    "open_trades": 0,
+    "total_trades": 0,
+    "win_rate": 0.0,
+    "risk_pct": 1.0,
+    "reward_ratio": 2.0,
+    "max_daily_loss_pct": 5.0
+  },
+  "recent_trades": [],
+  "markets": [
+    "Crypto",
+    "Forex"
+  ],
+  "mtf": {
+    "aligned": null,
+    "score": null,
+    "bias_1h": null
+  },
+  "calendar": {
+    "safe": true,
+    "reason": ""
+  },
+  "levels": {
+    "zone": null,
+    "res_pct": null,
+    "sup_pct": null
+  },
+  "pattern": {
+    "bias": null,
+    "name": null
+  },
+  "gate_summary": null,
+  "mode": {
+    "scalp_enabled": true,
+    "schedule_mode": "day_only",
+    "paused": false
+  },
+  "scan_results": [],
+  "activity_log": [
+    {
+      "time": "18:57:10",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "18:58:10",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "18:59:10",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:00:10",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:01:10",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:02:10",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:03:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:04:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:05:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:06:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:07:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:08:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:09:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:10:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:11:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:12:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:13:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:14:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:15:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:16:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:17:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:18:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:19:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:20:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:21:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:22:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:23:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:24:11",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:25:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:26:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:27:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:28:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:29:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:30:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:31:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:32:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:33:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:34:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:35:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:36:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:37:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:38:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:39:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:40:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:41:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:42:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:43:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:44:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:45:12",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:46:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:47:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:48:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:49:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:50:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:51:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:52:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:53:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:54:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:55:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:56:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:57:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:58:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "19:59:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:00:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:01:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:02:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:03:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:04:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:05:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:06:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:07:13",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:08:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:09:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:10:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:11:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:12:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:13:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:14:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:15:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:16:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:17:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:18:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:19:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:20:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:21:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:22:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:23:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:24:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:25:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:26:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:27:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:28:14",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:29:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:30:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:31:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:32:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:33:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:34:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:35:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:36:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:37:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:38:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:39:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:40:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:41:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:42:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:43:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:44:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:45:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:46:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:47:15",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:48:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:49:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:50:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:51:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:52:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:53:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:54:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:55:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:56:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:57:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:58:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "20:59:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:00:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:01:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:02:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:03:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:04:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:05:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:06:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:07:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:08:16",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:09:17",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:10:17",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:11:17",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:12:17",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:13:17",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:14:17",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    },
+    {
+      "time": "21:15:17",
+      "text": "Scanned 0 symbols \u2014 no actionable signal",
+      "kind": "scan"
+    }
+  ],
+  "session": {
+    "name": "Off Hours",
+    "quality": "LOW",
+    "modifier": 0.5,
+    "dead_zone": true
+  },
+  "adaptive_weights": {
+    "Trending": {
+      "weights": {
+        "trend": 0.35,
+        "momentum": 0.22,
+        "volume": 0.12,
+        "structure": 0.12,
+        "volatility": 0.1,
+        "stoch": 0.09
+      },
+      "adaptations": 0,
+      "accuracy": {
+        "trend": {
+          "weight": 35.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "momentum": {
+          "weight": 22.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volume": {
+          "weight": 12.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "structure": {
+          "weight": 12.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volatility": {
+          "weight": 10.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "stoch": {
+          "weight": 9.0,
+          "accuracy": 50.0,
+          "samples": 0
+        }
+      }
+    },
+    "Ranging": {
+      "weights": {
+        "trend": 0.15,
+        "momentum": 0.2,
+        "volume": 0.15,
+        "structure": 0.25,
+        "volatility": 0.12,
+        "stoch": 0.13
+      },
+      "adaptations": 0,
+      "accuracy": {
+        "trend": {
+          "weight": 15.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "momentum": {
+          "weight": 20.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volume": {
+          "weight": 15.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "structure": {
+          "weight": 25.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volatility": {
+          "weight": 12.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "stoch": {
+          "weight": 13.0,
+          "accuracy": 50.0,
+          "samples": 0
+        }
+      }
+    },
+    "Volatile": {
+      "weights": {
+        "trend": 0.2,
+        "momentum": 0.18,
+        "volume": 0.2,
+        "structure": 0.18,
+        "volatility": 0.14,
+        "stoch": 0.1
+      },
+      "adaptations": 0,
+      "accuracy": {
+        "trend": {
+          "weight": 20.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "momentum": {
+          "weight": 18.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volume": {
+          "weight": 20.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "structure": {
+          "weight": 18.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volatility": {
+          "weight": 14.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "stoch": {
+          "weight": 10.0,
+          "accuracy": 50.0,
+          "samples": 0
+        }
+      }
+    },
+    "Low Volume": {
+      "weights": {
+        "trend": 0.25,
+        "momentum": 0.2,
+        "volume": 0.08,
+        "structure": 0.22,
+        "volatility": 0.15,
+        "stoch": 0.1
+      },
+      "adaptations": 0,
+      "accuracy": {
+        "trend": {
+          "weight": 25.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "momentum": {
+          "weight": 20.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volume": {
+          "weight": 8.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "structure": {
+          "weight": 22.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "volatility": {
+          "weight": 15.0,
+          "accuracy": 50.0,
+          "samples": 0
+        },
+        "stoch": {
+          "weight": 10.0,
+          "accuracy": 50.0,
+          "samples": 0
+        }
+      }
+    }
+  }
+}

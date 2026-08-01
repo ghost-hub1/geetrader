@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — Proxy Manager
+GeeTools Trader v4.0 — Proxy Manager
 Automatically detects and uses available proxy to bypass ISP DNS blocking.
 
 Priority order:

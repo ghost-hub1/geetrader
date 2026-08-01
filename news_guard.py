@@ -1,5 +1,5 @@
 """
-GeeTools Trader v3.0 — Economic Calendar & News Guard
+GeeTools Trader v4.0 — Economic Calendar & News Guard
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHY THIS MATTERS:
   High-impact economic news (Fed rate decisions, NFP jobs report, CPI

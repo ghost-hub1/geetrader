@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — API Client
+GeeTools Trader v4.0 — API Client
 Bybit V5 with connection pooling, retry, backoff, health monitoring
 """
 import time

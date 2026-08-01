@@ -20,6 +20,20 @@ INTERVAL_MAP = {
     "5M":  "5",
 }
 
+# --- Configurable MTF context timeframes (added by patch v22) -----------
+# Previously hardcoded to 1H/15M for every trading style. RiskEngine.
+# set_trading_style() calls set_mtf_timeframes() to project the active
+# style's own context timeframes here.
+_MTF_MACRO_LABEL, _MTF_MACRO_CODE = "1H", "60"
+_MTF_SETUP_LABEL, _MTF_SETUP_CODE = "15M", "15"
+
+
+def set_mtf_timeframes(setup_label: str, setup_code: str, macro_label: str, macro_code: str):
+    """Added by patch v22."""
+    global _MTF_MACRO_LABEL, _MTF_MACRO_CODE, _MTF_SETUP_LABEL, _MTF_SETUP_CODE
+    _MTF_MACRO_LABEL, _MTF_MACRO_CODE = macro_label, macro_code
+    _MTF_SETUP_LABEL, _MTF_SETUP_CODE = setup_label, setup_code
+
 
 @dataclass
 class TimeframeSignal:
@@ -132,9 +146,10 @@ def check_mtf_alignment(broker, symbol: str, entry_direction: str) -> MTFResult:
     v4.0 Scalp / Day Trading: Fetch 1H and 15M candles and check alignment.
     1H trend is the primary macro filter.
     """
+    # Dynamic per-style timeframes, added by patch v22 (was hardcoded 1H/15M)
     tf_configs = [
-        ("1H",  "60", 100),   # Macro trend direction
-        ("15M", "15", 100),   # Setup structure
+        (_MTF_MACRO_LABEL, _MTF_MACRO_CODE, 100),   # Macro trend direction
+        (_MTF_SETUP_LABEL, _MTF_SETUP_CODE, 100),   # Setup structure
     ]
 
     signals = []
@@ -151,7 +166,7 @@ def check_mtf_alignment(broker, symbol: str, entry_direction: str) -> MTFResult:
             bias_1h="UNKNOWN", bias_15m="UNKNOWN",
         )
 
-    weights = {"1H": 0.60, "15M": 0.40}
+    weights = {_MTF_MACRO_LABEL: 0.60, _MTF_SETUP_LABEL: 0.40}  # dynamic, added by patch v22
     alignment_score = 0.0
     conflicts = []
     agreements = []
@@ -162,9 +177,9 @@ def check_mtf_alignment(broker, symbol: str, entry_direction: str) -> MTFResult:
     for sig in signals:
         w = weights.get(sig.interval, 0.30)
 
-        if sig.interval == "1H":
+        if sig.interval == _MTF_MACRO_LABEL:  # dynamic, added by patch v22
             bias_1h = sig.trend
-        elif sig.interval == "15M":
+        elif sig.interval == _MTF_SETUP_LABEL:
             bias_15m = sig.trend
 
         if entry_direction == "BUY":
@@ -192,7 +207,7 @@ def check_mtf_alignment(broker, symbol: str, entry_direction: str) -> MTFResult:
 
     # Hard filter: 1H Macro Trend must not directly oppose entry signal
     hard_conflict = False
-    one_hour = next((s for s in signals if s.interval == "1H"), None)
+    one_hour = next((s for s in signals if s.interval == _MTF_MACRO_LABEL), None)  # dynamic, added by patch v22
     if one_hour:
         if entry_direction == "BUY" and one_hour.trend == "BEARISH":
             hard_conflict = True
@@ -202,7 +217,7 @@ def check_mtf_alignment(broker, symbol: str, entry_direction: str) -> MTFResult:
     aligned = (alignment_score >= 45.0 and not hard_conflict)
 
     if hard_conflict:
-        reason = f"BLOCKED: 1H trend ({bias_1h}) directly opposes {entry_direction}. Never fight the higher TF."
+        reason = f"BLOCKED: {_MTF_MACRO_LABEL} trend ({bias_1h}) directly opposes {entry_direction}. Never fight the higher TF."
     elif aligned:
         reason = f"ALIGNED: {', '.join(agreements)}. Score {alignment_score:.0f}/100."
     else:

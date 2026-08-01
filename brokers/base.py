@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — Base Broker Adapter
+GeeTools Trader v4.0 — Base Broker Adapter
 All brokers implement this interface. The rest of the bot never
 needs to know which broker it's talking to.
 """

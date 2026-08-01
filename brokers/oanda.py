@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — OANDA Forex Adapter
+GeeTools Trader v4.0 — OANDA Forex Adapter
 Forex: EUR/USD, GBP/USD, USD/JPY, GBP/JPY, XAU/USD (Gold)
 
 Setup:
@@ -139,7 +139,17 @@ class OANDAAdapter(BrokerAdapter):
         if not data or not data.get("candles"):
             return None
         try:
-            return float(data["candles"][-1]["mid"]["c"])
+            price = float(data["candles"][-1]["mid"]["c"])
+            # Added — observational only, no behavior change. Same diagnostic
+            # as the Bybit side: logs OANDA's own reported candle timestamp
+            # alongside the price, to distinguish genuine market stillness
+            # from a possibly-stale response.
+            log.runtime.info(
+                f"[PriceFetch] {symbol} price={price} "
+                f"oanda_candle_time={data['candles'][-1].get('time')} "
+                f"local_time={datetime.now().isoformat()} latency_ms={self.latency_ms}"
+            )
+            return price
         except (KeyError, IndexError):
             return None
 
@@ -157,5 +167,6 @@ class OANDAAdapter(BrokerAdapter):
             "configured":         self.is_configured(),
             "latency_ms":         self.latency_ms,
             "success_rate":       round(self.total_success / max(self.total_requests, 1) * 100, 1),
+            "total_requests":     self.total_requests,  # added by patch v16 — was computed but never exposed
             "consecutive_fails":  self.consecutive_fails,
         }

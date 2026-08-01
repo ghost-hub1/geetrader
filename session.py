@@ -173,11 +173,32 @@ def is_forex_weekend_closed() -> bool:
     return False
 
 
+def _market_mode() -> str:
+    """Added by patch v21. Manual override, layered on top of the automatic
+    weekend forex-closure rule below — not a replacement for it."""
+    mode = getattr(_config, 'market_mode', 'both')
+    return mode if mode in ("both", "crypto_only", "forex_only") else "both"
+
+
+def is_symbol_excluded(symbol: str) -> bool:
+    """Added. Manual per-symbol exclusion — checked before anything else."""
+    excluded = getattr(_config, 'excluded_symbols', []) or []
+    return symbol in excluded
+
+
 def can_scan_symbol(symbol: str) -> bool:
     """Whether `symbol` should even be scanned right now (data gathering).
-    Crypto: always. Forex/Gold: not while the forex market is weekend-closed —
-    no point fetching candles for a closed market."""
-    if _is_crypto_symbol(symbol):
+    Crypto: always, unless Market Mode is forex_only. Forex/Gold: not while
+    the forex market is weekend-closed, and not if Market Mode is crypto_only."""
+    if is_symbol_excluded(symbol):  # added — manual exclusion checked first
+        return False
+    is_crypto = _is_crypto_symbol(symbol)
+    mode = _market_mode()  # added by patch v21
+    if mode == "crypto_only" and not is_crypto:
+        return False
+    if mode == "forex_only" and is_crypto:
+        return False
+    if is_crypto:
         return True
     return not is_forex_weekend_closed()
 
@@ -186,6 +207,14 @@ def can_trade_now(symbol: str) -> Tuple[bool, str]:
     """Whether a NEW trade may be OPENED right now for `symbol`.
     Separate from can_scan_symbol — the bot can keep scanning/logging
     outside these hours, it just won't open new positions."""
+    if is_symbol_excluded(symbol):  # added
+        return False, "Symbol manually excluded"
+    _is_crypto = _is_crypto_symbol(symbol)
+    _mode = _market_mode()  # added by patch v21
+    if _mode == "crypto_only" and not _is_crypto:
+        return False, "Market Mode set to Crypto Only"
+    if _mode == "forex_only" and _is_crypto:
+        return False, "Market Mode set to Forex Only"
     if not _is_crypto_symbol(symbol) and is_forex_weekend_closed():
         return False, "Forex market closed for the weekend"
     if trading_mode() == "day_only" and not is_daytime_now():

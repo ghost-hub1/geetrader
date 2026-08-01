@@ -1,5 +1,5 @@
 """
-GeeTools Trader v3.0 — Backtesting Engine
+GeeTools Trader v4.0 — Backtesting Engine
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Just run:  python backtest.py
 It will automatically test all symbols in your watchlist and
@@ -431,7 +431,7 @@ def _print_summary_table(results: List[BacktestResult]):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="GeeTools Backtest Engine v3.0",
+        description="GeeTools Backtest Engine v4.0",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--symbol",     default=None,  help="Single symbol (default: all watchlist)")
@@ -446,7 +446,7 @@ def main():
     args = parser.parse_args()
 
     print(f"\n{C}{'━'*58}{RST}")
-    print(f"{C}  {BOLD}GeeTools Trader v3.0 — Backtest Engine{RST}")
+    print(f"{C}  {BOLD}GeeTools Trader v4.0 — Backtest Engine{RST}")
     print(f"{C}{'━'*58}{RST}")
 
     # Auto mode (no arguments given) — test all crypto symbols

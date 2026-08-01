@@ -1,5 +1,5 @@
 """
-GeeTools Trader v1.5 — Broker Registry
+GeeTools Trader v4.0 — Broker Registry
 Manages all active brokers and runs the unified multi-market scan.
 """
 from typing import List, Dict, Optional, Tuple

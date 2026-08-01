@@ -1,4 +1,4 @@
-"""Configuration loader for GeeTools Trader v3.0"""
+"""Configuration loader for GeeTools Trader v4.0"""
 import yaml
 import os
 
@@ -49,15 +49,21 @@ risk       = _Section(_cfg["risk"])
 api        = _Section(_cfg["api"])
 dashboard  = _Section(_cfg["dashboard"])
 filters    = _Section(_cfg.get("filters", {}))
-scalp      = _Section(_cfg.get("scalp", {}))  # added by patch
-app        = _Section(_cfg.get("app", {}))    # added by patch
-schedule   = _Section(_cfg.get("schedule", {}))  # added by patch v2
-telegram   = _Section(_cfg.get("telegram", {}))  # added by patch v4 (was never wired up before!)
-oanda      = _Section(_cfg.get("oanda", {}))     # added by patch v4 (was never wired up before!)
+scalp        = _Section(_cfg.get("scalp", {}))  # added by patch
+app          = _Section(_cfg.get("app", {}))    # added by patch
+schedule     = _Section(_cfg.get("schedule", {}))  # added by patch v2
+telegram     = _Section(_cfg.get("telegram", {}))  # added by patch v4
+oanda        = _Section(_cfg.get("oanda", {}))     # added by patch v4
+day_trade    = _Section(_cfg.get("day_trade", {}))    # added by patch v21
+swing_trade  = _Section(_cfg.get("swing_trade", {}))  # added by patch v21
+trading_style: str = _cfg.get("trading_style", "scalp")  # added by patch v21
+market_mode: str   = _cfg.get("market_mode", "both")    # added by patch v21
 watchlist: list = _cfg.get("watchlist", ["BTCUSDT"])
+excluded_symbols: list = _cfg.get("excluded_symbols", [])  # added
 
 def reload():
     global _cfg, trading, indicators, weights, risk, api, dashboard, filters, watchlist, scalp, app, schedule, telegram, oanda
+    global day_trade, swing_trade, trading_style, market_mode
     _cfg       = _load()
     trading    = _Section(_cfg["trading"])
     indicators = _Section(_cfg["indicators"])
@@ -71,4 +77,8 @@ def reload():
     schedule   = _Section(_cfg.get("schedule", {}))  # added by patch v2
     telegram   = _Section(_cfg.get("telegram", {}))  # added by patch v4
     oanda      = _Section(_cfg.get("oanda", {}))     # added by patch v4
+    day_trade    = _Section(_cfg.get("day_trade", {}))    # added by patch v21
+    swing_trade  = _Section(_cfg.get("swing_trade", {}))  # added by patch v21
+    trading_style = _cfg.get("trading_style", "scalp")   # added by patch v21
+    market_mode   = _cfg.get("market_mode", "both")      # added by patch v21
     watchlist  = _cfg.get("watchlist", ["BTCUSDT"])
